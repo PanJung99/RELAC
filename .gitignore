@@ -3,3 +3,57 @@
 *.iml
 *.ipr
 *.iws
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output and caches
+dist/
+build/
+.cache/
+.vite/
+*.tsbuildinfo
+
+# Tests
+coverage/
+.nyc_output/
+
+# Logs
+logs/
+*.log
+
+# Local environment
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+
+# PGlite runtime data
+.pglite/
+
+# Expo / React Native
+.expo/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+.gradle/
+.cxx/
+Pods/
+xcuserdata/
+*.xcuserstate
+*.apk
+*.aab
+*.ipa
+
+# Signing credentials
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# Operating system
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,14 @@
+{
+  "name": "relac",
+  "private": true,
+  "packageManager": "pnpm@10.4.1",
+  "engines": {
+    "node": ">=22.22.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @relac/server dev",
+    "build": "pnpm --filter @relac/server build",
+    "start": "pnpm --filter @relac/server start",
+    "typecheck": "pnpm --filter @relac/server typecheck"
+  }
+}
