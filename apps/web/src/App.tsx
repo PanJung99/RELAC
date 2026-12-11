@@ -370,19 +370,20 @@ export function App() {
               disabled={
                 !selected ||
                 !configured ||
-                !["ready", "recording", "playblocked", "disconnected"].includes(
+                !["ready", "recording", "playing", "playblocked", "disconnected"].includes(
                   phase,
                 )
               }
               onClick={() => {
                 if (phase === "recording") voice.current?.finishRecording();
+                else if (phase === "playing") voice.current?.stopPlayback();
                 else if (phase === "playblocked") void voice.current?.play();
                 else if (phase === "disconnected")
                   setRetry((value) => value + 1);
                 else void voice.current?.startRecording();
               }}
             >
-              {phase === "recording" ? (
+              {phase === "recording" || phase === "playing" ? (
                 <span className="stop-icon" />
               ) : (
                 <MicIcon />
@@ -390,11 +391,13 @@ export function App() {
               <span>
                 {phase === "recording"
                   ? "说完了，发送"
-                  : phase === "playblocked"
-                    ? "播放角色回复"
-                    : phase === "disconnected" && selected
-                      ? "重新连接"
-                      : "点击开始说话"}
+                  : phase === "playing"
+                    ? "停止播放"
+                    : phase === "playblocked"
+                      ? "播放角色回复"
+                      : phase === "disconnected" && selected
+                        ? "重新连接"
+                        : "点击开始说话"}
               </span>
             </button>
             <span className="sound-bars mirrored" aria-hidden="true">
@@ -407,7 +410,7 @@ export function App() {
             {phase === "recording"
               ? "慢慢说，说完后点击发送。"
               : phase === "playing"
-                ? "听 TA 说完，再继续聊。"
+                ? "可以停止播放，继续说话。"
                 : "点击录音，说完后发送。无需组织完美的句子。"}
           </p>
         </footer>

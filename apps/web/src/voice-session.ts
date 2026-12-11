@@ -162,11 +162,7 @@ export class VoiceSession {
           this.setPhase("playing");
           this.events.patch(this.audioId!, { playbackStatus: "playing" });
         };
-        this.player.onended = () => {
-          this.send({ type: "playback.completed", messageId: this.audioId });
-          this.events.patch(this.audioId!, { playbackStatus: "completed" });
-          this.clearPlayer();
-        };
+        this.player.onended = () => this.stopPlayback();
         this.player.onerror = () =>
           this.failPlayback("语音播放失败，请检查 TTS 的音频格式");
         await this.play();
@@ -284,6 +280,14 @@ export class VoiceSession {
   finishRecording() {
     clearTimeout(this.recordingTimer);
     if (this.recorder?.state === "recording") this.recorder.stop();
+  }
+
+  stopPlayback() {
+    if (this.disposed || this.phase !== "playing" || !this.player || this.audioId === undefined) return;
+    const messageId = this.audioId;
+    this.clearPlayer();
+    this.send({ type: "playback.completed", messageId });
+    this.events.patch(messageId, { playbackStatus: "completed" });
   }
 
   async play() {

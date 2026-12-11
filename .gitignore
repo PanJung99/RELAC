@@ -25,6 +25,7 @@ logs/
 *.log
 
 # Local environment
+/scripts/android/local.json
 .env
 .env.*
 !.env.example
@@ -39,6 +40,8 @@ logs/
 web-build/
 expo-env.d.ts
 .metro-health-check*
+/apps/mobile/android/
+/apps/mobile/ios/
 .gradle/
 .cxx/
 Pods/

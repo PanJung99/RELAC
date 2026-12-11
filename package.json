@@ -6,6 +6,7 @@
     "node": ">=22.22.0"
   },
   "scripts": {
+    "build:android": "node scripts/android/build.mjs",
     "dev": "pnpm --parallel -r dev",
     "build": "pnpm --filter @relac/web build && pnpm --filter @relac/server build",
     "typecheck": "pnpm -r typecheck"

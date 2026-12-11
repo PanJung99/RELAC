@@ -7,6 +7,7 @@ HTTP 接口前缀为 `/api`，语音连接为 `/api/chat`（本地 `ws://localho
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | GET | `/api/health` | 存活检查 |
+| GET | `/api/instance` | 返回实例名称、标识和协议版本，供 App 确认局域网发现结果 |
 | GET | `/api/settings` | 查看三类服务配置，未配置的类别返回 `null` |
 | GET / PUT | `/api/settings/:key` | 读取或保存 `llm`、`asr`、`tts` 配置 |
 | GET / POST | `/api/characters` | 列出或创建角色 |

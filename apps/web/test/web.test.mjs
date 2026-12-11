@@ -46,7 +46,7 @@ test(
   { timeout: 60000 },
   async () => {
     const directory = await mkdtemp(join(tmpdir(), "relac-web-"));
-    const wav = Buffer.alloc(44 + 16000);
+    const wav = Buffer.alloc(44 + 32000 * 15);
     wav.write("RIFF");
     wav.writeUInt32LE(wav.length - 8, 4);
     wav.write("WAVEfmt ", 8);
@@ -58,7 +58,7 @@ test(
     wav.writeUInt16LE(2, 32);
     wav.writeUInt16LE(16, 34);
     wav.write("data", 36);
-    wav.writeUInt32LE(16000, 40);
+    wav.writeUInt32LE(wav.length - 44, 40);
     let inputSize = 0;
     const provider = createServer(async (req, res) => {
       const chunks = [];
@@ -176,6 +176,7 @@ test(
       ).toBeVisible();
       const playback = page.getByRole("button", { name: "播放角色回复" });
       if (await playback.isVisible()) await playback.click();
+      await page.getByRole("button", { name: "停止播放", exact: true }).click();
       await expect(
         page.getByRole("button", { name: "点击开始说话" }),
       ).toBeEnabled({ timeout: 10000 });
