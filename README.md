@@ -8,7 +8,7 @@ RELAC takes its name from the initials highlighted above.
 
 I want to build an English speaking practice app where you can have open-ended conversations with AI characters who have distinct personalities. They would help keep the conversation going and adapt their language to your level, making the conversation itself a reason to keep speaking.
 
-> This project is in early development. A minimal backend is available; the features below describe what I hope to explore.
+> This project is currently in the idea and design stage. Implementation has not started. The following describes what I hope to explore.
 
 ## Why I want to build this
 
@@ -33,16 +33,3 @@ Characters would help guide the conversation. When I do not know what to say, th
 The difficulty should be adjustable. The same character could adapt their vocabulary, sentence length, question complexity, and amount of assistance to my level, allowing me to participate while giving me opportunities to practice more complex expressions.
 
 I want to start by making something I genuinely want to use, then see through regular use whether it helps me speak English more often and more willingly.
-
-## Development
-
-Requires Node.js 22.22+ and pnpm 10.
-
-```sh
-pnpm install
-pnpm dev
-```
-
-The backend runs at `http://localhost:3000`. `GET /api/health` returns `{"status":"ok"}`.
-
-Run `pnpm build` to build the backend, `pnpm start` to run the build, and `pnpm typecheck` to check types.
