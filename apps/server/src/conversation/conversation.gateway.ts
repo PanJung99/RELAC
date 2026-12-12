@@ -4,17 +4,41 @@ import { HttpException, Logger, OnModuleDestroy } from '@nestjs/common';
 import { OnGatewayConnection, WebSocketGateway } from '@nestjs/websockets';
 import { RawData, WebSocket } from 'ws';
 import { z } from 'zod';
-import { basePersona, characterTitle, constraints } from '../config/prompts/conversation.json';
-import { parseBody, SettingsService } from '../settings/settings.service';
+import { basePersona, characterTitle, constraints, difficulty } from '../config/prompts/conversation.json';
+import A1 from '../config/prompts/difficulty/a1.json';
+import A2 from '../config/prompts/difficulty/a2.json';
+import B1 from '../config/prompts/difficulty/b1.json';
+import B2 from '../config/prompts/difficulty/b2.json';
+import C1 from '../config/prompts/difficulty/c1.json';
+import C2 from '../config/prompts/difficulty/c2.json';
+import { parseBody, ServiceConfig, SettingsService } from '../settings/settings.service';
 import { ConversationService } from './conversation.service';
+import { AssessmentService } from './assessment.service';
 import { SpeechProviderService } from './speech-provider.service';
+import { summaryBatch, summarySystem, withSummary } from './rolling-summary';
+import type { Turn } from './context-window';
 import { serializeError } from './diagnostics';
 
-function buildSystemPrompt(characterPrompt: string) {
+const profiles = { A1, A2, B1, B2, C1, C2 };
+
+export function buildSystemPrompt(characterPrompt: string, level: keyof typeof profiles | null) {
+  const profile = level && profiles[level];
+  const section = level && profile ? [
+    [
+      `# ${difficulty.title}`,
+      difficulty.target.replace('{level}', level).replace('{name}', difficulty.names[level]),
+      ...difficulty.instructions,
+      ...Object.values(profile).flat(),
+      ...difficulty.support,
+      ...difficulty.persona,
+      ...difficulty.check,
+    ].join('\n'),
+  ] : [];
   const rules = [...constraints.replyLength, ...constraints.outputFormat, ...constraints.conversationBehavior];
   return [
     `# ${basePersona.title}\n${basePersona.instructions.join('\n')}`,
     `# ${characterTitle}\n${characterPrompt}`,
+    ...section,
     `# ${constraints.title}\n${rules.map(rule => `- ${rule}`).join('\n')}`,
   ].join('\n\n');
 }
@@ -50,7 +74,9 @@ export class ConversationGateway implements OnGatewayConnection, OnModuleDestroy
   private readonly logger = new Logger(ConversationGateway.name);
   private readonly clients = new Map<WebSocket, Session>();
   private readonly cleanup = new Set<Promise<void>>();
+  private readonly shutdown = new AbortController();
   constructor(private readonly conversations: ConversationService,
+    private readonly coach: AssessmentService,
     private readonly settings: SettingsService, private readonly speech: SpeechProviderService) {}
 
   handleConnection(socket: WebSocket) {
@@ -189,6 +215,62 @@ export class ConversationGateway implements OnGatewayConnection, OnModuleDestroy
     }
   }
 
+  private readonly summarizing = new Set<number>();
+
+  private startSummary(llm: ServiceConfig, system: string,
+    conversation: Awaited<ReturnType<ConversationService['conversation']>>,
+    rows: Awaited<ReturnType<ConversationService['context']>>,
+    audit: { conversationId: number; requestId: string }) {
+    const { id, summary, summarizedThrough } = conversation;
+    if (this.summarizing.has(id) || this.shutdown.signal.aborted) return;
+    this.summarizing.add(id);
+    const run = async () => {
+      let previous = summary;
+      let cursor = summarizedThrough;
+      let pending = rows;
+      while (!this.shutdown.signal.aborted) {
+        const batch = summaryBatch(system, previous, pending, llm.contextWindow);
+        if (!batch) return;
+        let text = '';
+        const input: Turn[] = [{ role: 'user', content: batch.content }];
+        for await (const delta of this.speech.reply(llm, summarySystem(llm.contextWindow), input, this.shutdown.signal, audit, 'summary')) {
+          text += delta;
+        }
+        text = text.trim();
+        if (!text || this.shutdown.signal.aborted) return;
+        if (!await this.conversations.saveSummary(id, cursor, batch.through, text)) return;
+        previous = text;
+        cursor = batch.through;
+        pending = pending.filter(row => row.position > cursor);
+      }
+    };
+    const task = run().catch(error => {
+      if (!this.shutdown.signal.aborted) this.logger.error({ ...audit, stage: 'summary', error: serializeError(error) });
+    }).finally(() => {
+      this.summarizing.delete(id);
+      this.cleanup.delete(task);
+    });
+    this.cleanup.add(task);
+  }
+
+  private startAssessment(llm: ServiceConfig, context: Turn[],
+    audit: { conversationId: number; messageId: number; requestId: string }) {
+    // An interruption only cancels the role's response. Assessment belongs to the user message.
+    const task = this.coach.assess(llm, context, audit, this.shutdown.signal)
+      .catch(error => {
+        this.logger.error({ ...audit, stage: 'assessment', error: serializeError(error) });
+        return { status: 'error', issues: [] };
+      })
+      .then(result => {
+        for (const [client, current] of this.clients) {
+          if (current.conversationId === audit.conversationId)
+            this.send(client, { type: 'assessment', messageId: audit.messageId, assessment: result });
+        }
+      });
+    this.cleanup.add(task);
+    void task.catch(error => this.logger.error(serializeError(error))).finally(() => this.cleanup.delete(task));
+  }
+
   private async runTurn(socket: WebSocket, session: Session) {
     let content = '';
     let generated = false;
@@ -209,15 +291,26 @@ export class ConversationGateway implements OnGatewayConnection, OnModuleDestroy
       const { user, assistant } = await this.conversations.beginTurn(conversation.id, transcription.text);
       session.assistantId = assistant.id;
       await this.speech.attachMessage(transcription.requestRecordId, user.id);
-      this.send(socket, { type: 'transcript', message: user });
+      this.send(socket, { type: 'transcript', message: { ...user, assessment: { status: 'pending', issues: [] } } });
       this.send(socket, { type: 'assistant.start', message: assistant });
-      const context = await this.conversations.context(conversation.id);
+      const rows = await this.conversations.context(conversation.id, conversation.summarizedThrough);
+      const context = rows.map(({ role, content }) => ({ role, content }));
+      const recent = conversation.summarizedThrough && rows.length < 7
+        ? (await this.conversations.context(conversation.id, 0, 7)).map(({ role, content }) => ({ role, content }))
+        : context.slice(-7);
+      const audit = { conversationId: conversation.id, requestId: session.requestId! };
       stage = 'llm';
-      const system = buildSystemPrompt(character.systemPrompt);
-      for await (const delta of this.speech.reply(llm, system, context, session.abort.signal,
-        { requestId: session.requestId!, conversationId: conversation.id, messageId: assistant.id })) {
-        content += delta;
-        this.send(socket, { type: 'assistant.delta', messageId: assistant.id, text: delta });
+      const base = buildSystemPrompt(character.systemPrompt, character.difficulty);
+      const system = withSummary(base, conversation.summary, user.content, llm.contextWindow);
+      try {
+        for await (const delta of this.speech.reply(llm, system, context, session.abort.signal,
+          { ...audit, messageId: assistant.id })) {
+          content += delta;
+          this.send(socket, { type: 'assistant.delta', messageId: assistant.id, text: delta });
+        }
+      } finally {
+        this.startSummary(llm, base, conversation, rows, audit);
+        this.startAssessment(llm, recent, { ...audit, messageId: user.id });
       }
       session.abort.signal.throwIfAborted();
       if (!content.trim()) throw new Error('Language model returned empty text');
@@ -277,6 +370,7 @@ export class ConversationGateway implements OnGatewayConnection, OnModuleDestroy
   }
 
   async onModuleDestroy() {
+    this.shutdown.abort();
     const closing = [...this.clients.keys()].map((socket) => new Promise<void>((resolve) => {
       socket.once('close', resolve);
       socket.terminate();

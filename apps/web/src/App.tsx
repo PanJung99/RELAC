@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { messageRuns } from "@relac/markdown";
-import { canHoldToTalk } from "@relac/client";
+import { canHoldToTalk, difficultyLabels } from "@relac/client";
 import { api, type Character, type Message, type Settings } from "./api";
 import { CharacterEditor, SettingsDialog } from "./dialogs";
 import { VoiceSession, type VoicePhase } from "./voice-session";
+import { Coach } from "./Coach";
 
 const emptySettings: Settings = { llm: null, asr: null, tts: null };
 const phaseNames: Record<VoicePhase, string> = {
@@ -55,6 +56,21 @@ export function App() {
   const pointer = useRef<{ id: number; y: number } | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const selected = characters.find((character) => character.id === selectedId);
+  const [savingLevel, setSavingLevel] = useState(false);
+
+  async function changeDifficulty(value: string) {
+    if (!selected || savingLevel) return;
+    setSavingLevel(true);
+    try {
+      const updated = await api<Character>(`/characters/${selected.id}`, "PATCH", { difficulty: value || null });
+      setCharacters(rows => rows.map(row => row.id === updated.id ? updated : row));
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "难度保存失败");
+    } finally {
+      setSavingLevel(false);
+    }
+  }
+
   const configured = Boolean(settings.llm && settings.asr && settings.tts);
   const locked = !["ready", "disconnected", "connecting"].includes(phase);
 
@@ -265,6 +281,7 @@ export function App() {
             </h1>
           </div>
           <div className="header-actions">
+            {selected && <Coach key={selected.id} messages={messages} />}
             {selected && (
               <button
                 className="button text-button"
@@ -400,6 +417,15 @@ export function App() {
               className={`status-dot ${phase === "recording" || phase === "playing" ? "active" : ""}`}
             />
             {selected ? phaseNames[phase] : "先选择一个角色"}
+            {selected && (
+              <select className="difficulty" aria-label="对话难度" title="当前角色的英语对话难度"
+                value={selected.difficulty ?? ""} disabled={savingLevel || locked}
+                onChange={event => void changeDifficulty(event.target.value)}>
+                <option value="">难度不限</option>
+                {Object.entries(difficultyLabels).map(([level, label]) =>
+                  <option key={level} value={level}>{level} · {label}</option>)}
+              </select>
+            )}
             <button className="mode-switch" disabled={!canHoldToTalk(phase)}
               onClick={event => { event.currentTarget.blur(); setHold(!hold); }}>
               切换到{hold ? "点击" : "按住"}说话

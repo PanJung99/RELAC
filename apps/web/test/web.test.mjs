@@ -68,7 +68,7 @@ test(
       if (req.url === "/v1/audio/transcriptions") {
         inputSize = Buffer.concat(chunks).length;
         res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify({ text: "Hello from the microphone." }));
+        res.end(JSON.stringify({ text: "He don't like coffee." }));
       } else if (req.url === "/v1/chat/completions") {
         res.setHeader("Content-Type", "text/event-stream");
         const part = (delta, finish_reason = null) => ({
@@ -78,10 +78,15 @@ test(
           model: "test",
           choices: [{ index: 0, delta, finish_reason }],
         });
+        const coach = JSON.parse(Buffer.concat(chunks).toString()).messages[0].content.includes('"categories"');
+        const answer = coach ? JSON.stringify({ issues: [{
+          type: "grammar", category: "subject_verb_agreement", original: "He don't", replacement: "He doesn't",
+          correctedSentence: "He doesn't like coffee.", explanation: "第三人称单数用 doesn't。"
+        }] }) : reply;
         res.write(
-          `data: ${JSON.stringify(part({ role: "assistant", content: reply.slice(0, 9) }))}\n\n`,
+          `data: ${JSON.stringify(part({ role: "assistant", content: answer.slice(0, 9) }))}\n\n`,
         );
-        res.write(`data: ${JSON.stringify(part({ content: reply.slice(9) }))}\n\n`);
+        res.write(`data: ${JSON.stringify(part({ content: answer.slice(9) }))}\n\n`);
         res.write(`data: ${JSON.stringify(part({}, "stop"))}\n\n`);
         res.end("data: [DONE]\n\n");
       } else if (req.url === "/v1/audio/speech") {
@@ -144,6 +149,10 @@ test(
       await expect(
         page.getByRole("heading", { name: "和 Ada 聊一会儿" }),
       ).toBeVisible();
+      const difficulty = page.getByLabel("对话难度");
+      await expect(difficulty).toHaveValue("");
+      await difficulty.selectOption("A2");
+      await expect(difficulty).toHaveValue("A2");
       await page.getByRole("button", { name: "设置", exact: true }).click();
       for (const label of ["对话模型", "语音识别", "语音合成"]) {
         await page.getByRole("tab", { name: label }).click();
@@ -151,12 +160,19 @@ test(
           .getByLabel("API 地址")
           .fill(`http://127.0.0.1:${provider.address().port}/v1`);
         await page.getByLabel("模型名称").fill("test");
+        const windowInput = page.getByLabel("上下文窗口");
+        if (label === "对话模型") {
+          await expect(windowInput).toHaveValue("32768");
+          await windowInput.fill("16384");
+        } else await expect(windowInput).toHaveCount(0);
         await page.getByLabel("API Key").fill("test-secret");
         if (label === "语音合成")
           await page.getByLabel("声音名称").fill("test");
         await page.getByRole("button", { name: "保存设置" }).click();
         await expect(page.getByRole("status")).toHaveText("已保存");
       }
+      await page.getByRole("tab", { name: "对话模型" }).click();
+      await expect(page.getByLabel("上下文窗口")).toHaveValue("16384");
       await page.getByRole("button", { name: "关闭", exact: true }).click();
       await expect(
         page.getByRole("button", { name: "点击开始说话" }),
@@ -173,7 +189,7 @@ test(
       await page.waitForTimeout(800);
       await page.getByRole("button", { name: "说完了，发送" }).click();
       await expect(
-        page.getByText("Hello from the microphone.", { exact: true }),
+        page.getByText("He don't like coffee.", { exact: true }),
       ).toBeVisible();
       await expect(page.locator(".message-bubble strong")).toHaveText("“hear”");
       await expect(page.getByRole("link", { name: "you", exact: true })).toHaveAttribute("href", "https://example.com");
@@ -190,7 +206,17 @@ test(
       assert.equal(history.at(-1).playbackStatus, "completed");
       assert.equal(history.at(-1).content, reply);
       assert.equal(spoken, 'Nice to “hear” from you!');
+      await page.getByRole("button", { name: /口语教练.*1/ }).click();
+      const panel = page.getByRole("complementary", { name: "口语建议" });
+      await expect(panel).toContainText("语法纠错 · 主谓一致");
+      await expect(panel).toContainText("He doesn't like coffee.");
+      await page.keyboard.press("Escape");
+      await expect(panel).not.toBeVisible();
       await page.reload();
+      await expect(difficulty).toHaveValue("A2");
+      await difficulty.selectOption("");
+      await expect(difficulty).toHaveValue("");
+      await expect(page.getByRole("button", { name: /口语教练.*1/ })).toBeVisible();
       await expect(page.locator(".message-bubble strong")).toHaveText("“hear”");
       await page.getByRole("button", { name: "切换到按住说话" }).click();
       const hold = page.locator(".hold-button");
@@ -216,6 +242,10 @@ test(
       ).json();
       assert.equal(conversations.length, 1);
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: /口语教练.*2/ }).click();
+      await expect(panel).toBeInViewport();
+      await expect(panel.locator("article")).toHaveCount(2);
+      await panel.getByRole("button", { name: "收起口语建议" }).click();
       await page.screenshot({
         path: "test-results/mobile.png",
         fullPage: true,

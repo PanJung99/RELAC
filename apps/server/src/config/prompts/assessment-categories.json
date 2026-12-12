@@ -1,0 +1,44 @@
+{
+  "grammar": {
+    "tense": "时态",
+    "aspect": "完成体、进行体等",
+    "subject_verb_agreement": "主谓一致",
+    "article": "冠词",
+    "preposition": "介词",
+    "pronoun": "代词",
+    "plural": "名词单复数",
+    "countability": "可数与不可数",
+    "word_order": "语序",
+    "verb_form": "动词形式",
+    "non_finite_verb": "非谓语动词",
+    "modal_verb": "情态动词",
+    "passive_voice": "被动语态",
+    "conditional": "条件句",
+    "comparison": "比较级、最高级",
+    "negation": "否定结构",
+    "question_form": "疑问句结构",
+    "conjunction": "连词",
+    "clause": "从句",
+    "sentence_structure": "句子结构",
+    "other": "其他语法问题"
+  },
+  "vocabulary": {
+    "word_choice": "用词不当",
+    "word_form": "词性或派生形式",
+    "phrasal_verb": "短语动词",
+    "other": "其他词汇问题"
+  },
+  "naturalness": {
+    "collocation": "固定搭配",
+    "idiom": "习惯用语",
+    "literal_translation": "直译式表达",
+    "redundancy": "冗余表达",
+    "other": "其他自然度问题"
+  },
+  "clarity": {
+    "ambiguity": "表达歧义",
+    "unclear_reference": "指代不清",
+    "logical_connection": "逻辑衔接",
+    "other": "其他清晰度问题"
+  }
+}

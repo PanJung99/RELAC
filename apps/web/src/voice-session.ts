@@ -34,6 +34,7 @@ export class VoiceSession {
   private recordingTimer?: ReturnType<typeof setTimeout>;
   private inputBytes = 0;
   private hold = new HoldToTalk();
+  private historyUpdates?: Map<number, Message["assessment"]>;
   private player?: HTMLAudioElement;
   private audioURL?: string;
   private audioId?: number;
@@ -96,7 +97,30 @@ export class VoiceSession {
       this.socket.send(JSON.stringify(event));
   }
 
+  private async loadHistory() {
+    // An assessment may finish between the database read and the HTTP response.
+    const updates = new Map<number, Message["assessment"]>();
+    this.historyUpdates = updates;
+    try {
+      const history = await api<Message[]>(
+        `/conversations/${this.conversationId}/messages`, "GET", undefined, this.abort.signal,
+      );
+      if (this.disposed || this.historyUpdates !== updates) return;
+      for (const row of history) {
+        if (updates.has(row.id)) row.assessment = updates.get(row.id);
+      }
+      this.events.history(history);
+    } finally {
+      if (this.historyUpdates === updates) this.historyUpdates = undefined;
+    }
+  }
+
   private async receive(event: Record<string, any>, characterId: number) {
+    if (event.type === "assessment") {
+      this.historyUpdates?.set(event.messageId, event.assessment);
+      this.events.patch(event.messageId, { assessment: event.assessment });
+      return;
+    }
     if (event.type === "turn.interrupted") {
       this.hold.interrupting = false;
       if (event.messageId) {
@@ -112,14 +136,8 @@ export class VoiceSession {
         break;
       case "session.ready": {
         this.conversationId = event.conversation.id;
-        const history = await api<Message[]>(
-          `/conversations/${this.conversationId}/messages`,
-          "GET",
-          undefined,
-          this.abort.signal,
-        );
+        await this.loadHistory();
         if (this.disposed) return;
-        this.events.history(history);
         this.setPhase("ready");
         break;
       }
@@ -191,15 +209,7 @@ export class VoiceSession {
         this.audioParts = [];
         this.events.error(event.message);
         // Reload persisted statuses after an ASR, model, or playback failure.
-        if (this.conversationId) {
-          const history = await api<Message[]>(
-            `/conversations/${this.conversationId}/messages`,
-            "GET",
-            undefined,
-            this.abort.signal,
-          );
-          if (!this.disposed) this.events.history(history);
-        }
+        if (this.conversationId) await this.loadHistory();
         if (!this.disposed)
           this.setPhase(this.conversationId ? "ready" : "disconnected");
         break;

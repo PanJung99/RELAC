@@ -4,7 +4,7 @@ import {
   Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { canHoldToTalk, createApi } from '@relac/client';
+import { canHoldToTalk, createApi, difficultyLabels } from '@relac/client';
 import { messageRuns } from '@relac/markdown';
 import type { Character, Message, Settings } from '@relac/contracts';
 import { useServerDiscovery, type DiscoveredServer } from './discovery';
@@ -12,6 +12,7 @@ import { NativeAudio } from './native-audio';
 import { VoiceSession, type VoicePhase } from './voice-session';
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio';
 import { ChatLifecycle } from './chat-lifecycle';
+import { Coach } from './Coach';
 
 const colors = { background: '#f6f7f1', panel: '#ffffff', ink: '#243e35', muted: '#758578',
   green: '#315e4b', pale: '#e5eddf', border: '#dce4d6', error: '#a45640' };
@@ -136,6 +137,23 @@ function Chat({ server, character, back }: {
   const [hold, setHold] = useState(false);
   const [cancel, setCancel] = useState(false);
   const startY = useRef(0);
+  const [difficulty, setDifficulty] = useState(character.difficulty);
+  const [choosingLevel, setChoosingLevel] = useState(false);
+  const [savingLevel, setSavingLevel] = useState(false);
+
+  async function changeDifficulty(value: string) {
+    setChoosingLevel(false);
+    setSavingLevel(true);
+    try {
+      const updated = await createApi(server.baseURL)<Character>(`/characters/${character.id}`, 'PATCH', { difficulty: value || null });
+      setDifficulty(updated.difficulty);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : '难度保存失败');
+    } finally {
+      setSavingLevel(false);
+    }
+  }
+
   const enabled = configured && canHoldToTalk(phase);
   const list = useRef<FlatList<Message>>(null);
 
@@ -185,7 +203,8 @@ function Chat({ server, character, back }: {
   return <SafeAreaView style={s.screen}>
     <View style={s.header}>
       <Pressable accessibilityRole="button" onPress={back}><Text style={s.link}>‹ 伙伴</Text></Pressable>
-      <Text style={s.cardTitle}>{character.name}</Text><View style={{ width: 40 }} />
+      <Text numberOfLines={1} style={[s.cardTitle, { flexShrink: 1 }]}>{character.name}</Text>
+      <Coach messages={messages} disabled={phase === 'preparing' || phase === 'recording'} />
     </View>
     {!configured && <Text style={s.notice}>请先在电脑的 Web 设置中配置对话、语音识别和语音合成服务，再重新连接。</Text>}
     {error ? <Text accessibilityRole="alert" style={s.errorBanner}>{error}</Text> : null}
@@ -213,8 +232,29 @@ function Chat({ server, character, back }: {
           <Text style={s.error}>{item.generationStatus === 'failed' ? '生成失败' : '语音未播放完成'}</Text>}
       </View>} />
     <View style={s.composer}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Modal visible={choosingLevel} transparent animationType="fade" onRequestClose={() => setChoosingLevel(false)}>
+        <View style={s.levelOverlay}>
+          <ScrollView style={s.levelPanel} contentContainerStyle={{ paddingVertical: 20 }}>
+            <Text style={s.cardTitle}>英语对话难度</Text>
+            <Text style={s.caption}>仅对当前角色生效</Text>
+            {Object.entries({ '': '难度不限', ...difficultyLabels }).map(([level, label]) => {
+              const active = level === (difficulty ?? '');
+              return <Pressable key={level} accessibilityRole="radio" accessibilityState={{ checked: active }}
+                style={s.levelOption} onPress={() => void changeDifficulty(level)}>
+                <Text style={s.link}>{level ? level + ' · ' : ''}{label}</Text>
+                {active && <Text style={s.link}>✓</Text>}
+              </Pressable>;
+            })}
+            <Button title="取消" secondary onPress={() => setChoosingLevel(false)} />
+          </ScrollView>
+        </View>
+      </Modal>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
         <Text style={s.caption}>{phaseLabels[phase]}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="对话难度" disabled={savingLevel || phase !== 'ready'}
+          onPress={() => setChoosingLevel(true)}>
+          <Text style={s.link}>{savingLevel ? '保存中…' : difficulty ? '难度 ' + difficulty : '难度不限'} ▾</Text>
+        </Pressable>
         <Pressable accessibilityRole="button" hitSlop={6} disabled={!canHoldToTalk(phase)}
           onPress={() => setHold(value => !value)}>
           <Text style={{ color: colors.green, paddingVertical: 6 }}>切换到{hold ? '点击' : '按住'}说话</Text>
@@ -263,6 +303,9 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
+  levelOverlay: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#152e2555' },
+  levelPanel: { flexGrow: 0, width: '85%', maxWidth: 360, maxHeight: '80%', paddingHorizontal: 22, backgroundColor: colors.panel, borderRadius: 20 },
+  levelOption: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: colors.border },
   screen: { flex: 1, backgroundColor: colors.background }, grow: { flex: 1 },
   header: { paddingHorizontal: 22, paddingVertical: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: colors.border },
   brand: { fontSize: 27, fontWeight: '700', letterSpacing: 4, color: colors.green },

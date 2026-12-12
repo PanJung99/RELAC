@@ -97,6 +97,10 @@ export class VoiceSession {
   }
 
   private async receive(event: ServerEvent, characterId: number) {
+    if (event.type === 'assessment') {
+      this.events.patch(event.messageId, { assessment: event.assessment });
+      return;
+    }
     if (event.type === 'turn.interrupted') {
       this.hold.interrupting = false;
       if (event.messageId) {

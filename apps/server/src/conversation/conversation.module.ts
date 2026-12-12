@@ -6,10 +6,11 @@ import { CharacterController, ConversationController } from './conversation.cont
 import { ConversationGateway } from './conversation.gateway';
 import { ConversationService } from './conversation.service';
 import { SpeechProviderService } from './speech-provider.service';
+import { AssessmentService } from './assessment.service';
 
 @Module({
   imports: [DatabaseModule],
   controllers: [SettingsController, CharacterController, ConversationController],
-  providers: [SettingsService, ConversationService, SpeechProviderService, ConversationGateway],
+  providers: [SettingsService, ConversationService, SpeechProviderService, AssessmentService, ConversationGateway],
 })
 export class ConversationModule {}

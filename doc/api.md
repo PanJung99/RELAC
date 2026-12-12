@@ -17,7 +17,7 @@ HTTP 接口前缀为 `/api`，语音连接为 `/api/chat`（本地 `ws://localho
 | GET / DELETE | `/api/conversations/:id` | 查看或删除会话；使用中返回 409 |
 | GET | `/api/conversations/:id/messages?before=20&limit=50` | 按位置读取历史消息，返回结果升序；`before` 不包含该位置，`limit` 最大 100 |
 
-创建角色的请求体为 `{ "name": "Ada", "systemPrompt": "You are Ada." }`。修改角色时可只提交其中一个字段。
+创建角色的请求体为 `{ "name": "Ada", "systemPrompt": "You are Ada." }`。可选字段 `difficulty` 接受 `A1`、`A2`、`B1`、`B2`、`C1`、`C2`，默认 `null` 表示难度不限。PATCH 可单独修改该字段，传 `null` 恢复不限。
 
 保存服务配置的请求体示例：
 
@@ -30,7 +30,7 @@ HTTP 接口前缀为 `/api`，语音连接为 `/api/chat`（本地 `ws://localho
 }
 ```
 
-`baseURL` 填写 API 根地址。当前使用 OpenAI 兼容协议：LLM 调用 `chat/completions`，ASR 调用 `audio/transcriptions`，TTS 调用 `audio/speech`。三个类别独立配置，`voice` 在 TTS 配置中必填。无需密钥的本地服务可以省略 `apiKey`。
+`baseURL` 填写 API 根地址。当前使用 OpenAI 兼容协议：LLM 调用 `chat/completions`，ASR 调用 `audio/transcriptions`，TTS 调用 `audio/speech`。LLM 专用字段 `contextWindow` 为大于 2048 的整数，默认 32768，包含预留的 2048 个输出 Token。三个类别独立配置，`voice` 在 TTS 配置中必填。无需密钥的本地服务可以省略 `apiKey`。
 
 PUT 保存该类别的完整配置；省略 `apiKey` 会保留已有密钥，传空字符串则清除。读取接口返回 `hasApiKey`，不会返回密钥原文。配置保存在数据库中。
 
@@ -50,6 +50,8 @@ PUT 保存该类别的完整配置；省略 `apiKey` 会保留已有密钥，传
 
 处理期间还会发送 `state` 事件，`state` 值为 `transcribing` 或 `synthesizing`。错误事件格式为 `{ "type": "error", "message": "..." }`。
 
+用户消息的可选字段 `assessment` 包含 `status`（pending、completed、error）和 `issues`。口语评估结束时独立推送 `{ "type": "assessment", "messageId": 1, "assessment": { "status": "completed", "issues": [] } }`，不改变语音状态。历史消息也会返回已保存的评估。每条建议包含 id、type、category、label、original、replacement、correctedSentence 和 explanation。
+
 每个会话同一时间处理一轮语音，等待播放回报期间仍占用。每帧最大 1 MiB，每段录音总计最大 10 MiB，录音最多等待 90 秒，音频发送完成后最多等待播放回报 180 秒。发生超时或处理失败后，可重新发送 `audio.start`。连接断开会终止处理并释放会话；需要重新建立连接并发送 `session.start`。
 
-ASR 当前按整段录音识别，LLM 文字流式返回，TTS 在完整回复生成后合成完整音频。历史消息持续保存，模型上下文选取最近 40 条有效消息；用户消息须识别完成，角色消息须生成完成且播放完成。服务重启时遗留的生成中、未确认播完状态会标记为失败。
+ASR 当前按整段录音识别，LLM 文字流式返回，TTS 在完整回复生成后合成完整音频。历史消息持续保存，角色上下文使用本会话的滚动摘要与尚未摘要的近期有效消息，按 Token 预算从最早的整轮开始裁剪；用户消息须识别完成，角色消息须生成完成且播放完成。服务重启时遗留的生成中、未确认播完状态会标记为失败。

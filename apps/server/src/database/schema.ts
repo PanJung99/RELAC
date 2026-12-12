@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
+import categories from '../config/prompts/assessment-categories.json';
 import {
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -21,6 +23,7 @@ export const settings = pgTable('settings', {
 export const characters = pgTable('characters', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
   name: text('name').notNull(),
+  difficulty: text('difficulty', { enum: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] }),
   systemPrompt: text('system_prompt').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
@@ -31,6 +34,8 @@ export const conversations = pgTable('conversations', {
   characterId: integer('character_id').notNull()
     .references(() => characters.id, { onDelete: 'restrict' }),
   title: text('title'),
+  summary: text('summary'),
+  summarizedThrough: integer('summarized_through').notNull().default(0),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
 }, (table) => [
@@ -54,6 +59,7 @@ export const messages = pgTable('messages', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
 }, (table) => [
   unique('messages_conversation_position_unique').on(table.conversationId, table.position),
+  unique('messages_id_role_unique').on(table.id, table.role),
   check('messages_position_check', sql`${table.position} >= 1`),
   check('messages_role_check', sql`${table.role} IN ('user', 'assistant')`),
   check('messages_generation_status_check',
@@ -65,6 +71,49 @@ export const messages = pgTable('messages', {
       AND ${table.playbackStatus} IS NULL)
     OR (${table.role} = 'assistant' AND ${table.playbackStatus} IS NOT NULL)
   `),
+]);
+
+export const speakingAssessments = pgTable('speaking_assessments', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  messageId: integer('message_id').notNull().unique(),
+  messageRole: text('message_role').$type<'user'>().notNull().default('user'),
+  status: text('status').$type<'pending' | 'completed' | 'error'>().notNull().default('pending'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+}, (table) => [
+  check('speaking_assessments_user_check', sql`${table.messageRole} = 'user'`),
+  foreignKey({
+    name: 'speaking_assessments_user_message_fk',
+    columns: [table.messageId, table.messageRole],
+    foreignColumns: [messages.id, messages.role],
+  }).onDelete('cascade'),
+  check('speaking_assessments_status_check', sql`
+    (${table.status} = 'pending' AND ${table.completedAt} IS NULL) OR
+    (${table.status} IN ('completed', 'error') AND ${table.completedAt} IS NOT NULL)`),
+  index('speaking_assessments_created_at_idx').on(table.createdAt),
+]);
+
+type IssueType = keyof typeof categories;
+type IssueCategory = { [K in IssueType]: keyof typeof categories[K] }[IssueType];
+
+export const speakingIssues = pgTable('speaking_issues', {
+  id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
+  assessmentId: integer('assessment_id').notNull()
+    .references(() => speakingAssessments.id, { onDelete: 'cascade' }),
+  type: text('type').$type<IssueType>().notNull(),
+  category: text('category').$type<IssueCategory>().notNull(),
+  original: text('original').notNull(),
+  replacement: text('replacement').notNull(),
+  explanation: text('explanation').notNull(),
+  correctedSentence: text('corrected_sentence').notNull(),
+}, (table) => [
+  index('speaking_issues_assessment_idx').on(table.assessmentId),
+  index('speaking_issues_type_category_idx').on(table.type, table.category),
+  check('speaking_issues_category_check', sql.join(
+    Object.entries(categories).map(([type, group]) =>
+      sql`(${table.type} = ${type} AND ${table.category} IN ${Object.keys(group)})`),
+    sql` OR `,
+  ).inlineParams()),
 ]);
 
 export const modelRequests = pgTable('model_requests', {

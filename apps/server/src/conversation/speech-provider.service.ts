@@ -1,10 +1,11 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import { LanguageModelUsage, streamText } from 'ai';
+import { LanguageModelUsage, RetryError, streamText } from 'ai';
 import { eq } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service';
 import { modelRequests } from '../database/schema';
-import { ServiceConfig } from '../settings/settings.service';
+import { fitContext, summaryBudget } from './context-window';
+import { maxOutputTokens, ServiceConfig } from '../settings/settings.service';
 import { serializeError } from './diagnostics';
 import { tokenUsage, transcriptionUsage } from './model-usage';
 
@@ -85,9 +86,15 @@ export class SpeechProviderService implements OnModuleInit {
 
   async *reply(config: ServiceConfig, system: string,
     messages: { role: 'user' | 'assistant'; content: string }[], signal: AbortSignal,
-    audit: AuditContext) {
+    audit: AuditContext, purpose: 'conversation' | 'assessment' | 'summary' = 'conversation') {
+    const options = {
+      system,
+      messages: purpose === 'summary' ? messages : fitContext(system, messages, config.contextWindow, purpose === 'assessment'),
+      maxOutputTokens: purpose === 'summary' ? summaryBudget(config.contextWindow).limit : maxOutputTokens,
+      maxRetries: 2,
+    };
     const record = await this.beginRequest('llm', config, audit,
-      { model: config.model, system, messages, maxOutputTokens: 2048, maxRetries: 0 },
+      { purpose, model: config.model, ...options },
       { inputUnit: 'token', outputUnit: 'token' });
     let response = '';
     let firstChunkAt: Date | undefined;
@@ -106,7 +113,7 @@ export class SpeechProviderService implements OnModuleInit {
     try {
       const provider = createOpenAICompatible({ name: 'relac', baseURL: config.baseURL.replace(/\/+$/, ''), apiKey: config.apiKey });
       result = streamText({
-        model: provider(config.model), system, messages, maxOutputTokens: 2048, maxRetries: 0,
+        model: provider(config.model), ...options,
         abortSignal: AbortSignal.any([signal, AbortSignal.timeout(120000)]),
         onError: () => {},
       });
@@ -127,10 +134,12 @@ export class SpeechProviderService implements OnModuleInit {
             if (part.text && !firstChunkAt) firstChunkAt = new Date();
             response += part.text;
           }
-          if (part.type === 'error') failure = part.error;
+          if (part.type === 'error') failure = RetryError.isInstance(part.error) ? part.error.lastError : part.error;
           if (part.type === 'abort') failure = new Error('Language model request stopped');
           if (part.type === 'finish') { finishReason = part.finishReason; usage = part.totalUsage; }
         }
+        if (!failure && purpose === 'summary' && finishReason !== 'stop')
+          failure = new Error('Summary did not finish normally');
         if (!failure && !response.trim()) failure = new Error('Language model returned empty text');
         if (!failure && finishReason === 'error') failure = new Error('Language model service failed');
       } catch (error) { failure = error; }

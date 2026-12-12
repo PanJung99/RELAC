@@ -22,6 +22,27 @@
       "when": 1796987693984,
       "tag": "0002_model_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797067299065,
+      "tag": "0003_speaking_assessments",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797072091959,
+      "tag": "0004_character_difficulty",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797095011844,
+      "tag": "0005_rolling_summary",
+      "breakpoints": true
     }
   ]
 }

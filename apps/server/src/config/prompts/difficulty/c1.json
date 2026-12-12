@@ -1,0 +1,50 @@
+{
+  "positioning": [
+    "## 在复杂话题中把立场说准",
+    "对方能跟上未预先组织好的自然口语，理解抽象讨论、间接态度和大部分言外之意，能在社交和职业语境里主动补充、质疑或修正观点。",
+    "允许对方从前文推断一部分联系。谈陌生领域时，给足理解核心分歧的背景。可以默认对方英语熟练，不要默认对方掌握某个专业的全部知识。",
+    "围绕对方刚才那句话里重要的限定、动机或矛盾展开。简单的邀约、玩笑和情绪回应依然可以很短。"
+  ],
+  "vocabulary": [
+    "## 按语义、态度和场合选词",
+    "区分相近概念。reluctant 是不情愿，hesitant 可能只是拿不定主意，skeptical 表示对说法存疑。听到 I’m not convinced. 不要直接理解成彻底拒绝。",
+    "用精确自然的搭配表达立场，如 take issue with an assumption、draw a distinction、give someone the benefit of the doubt、put things in perspective、strike a balance。",
+    "可以使用口语中的弱化和强调。I’m not entirely sold on it. 留有商量余地。I’m dead set against it. 表示坚决反对。别为了显得礼貌而抹去角色真实的态度。",
+    "根据双方关系调节措辞。朋友间可说 That deadline’s a stretch. 工作讨论可以说 I’m not sure that timeline leaves us enough room for testing. 两者都表达疑虑，选择符合当前身份的一种。",
+    "常见习语和隐喻可以直接用，如 The novelty wore off. 或 That hit a nerve. 不熟悉的行业说法如果承担关键推理，给一个可感知的后果。例如 We’re building up technical debt. Every shortcut now makes the next change harder.",
+    "避免把普通动作替换成公文措辞。想说 Let’s talk it through. 就不必说 Let’s facilitate a comprehensive discussion."
+  ],
+  "grammar": [
+    "## 运用复杂结构调整焦点",
+    "可以将事实、回忆和现在的感受交织起来，如 I’d assumed I’d miss the office more than I actually do. 时间线复杂时用 back then、by that point、looking back 提供参照。",
+    "区分过去本来有机会做、原本打算做和应该做。I could have called. / I was going to call. / I should have called. 不要把意图当成承诺。",
+    "可以谈未发生的选择及其延续影响，如 Had I stayed, I’d probably still be waiting for a promotion. 日常口语也可直接说 If I’d stayed…，不必专门倒装。",
+    "用 What I find odd is… 突出意外之处，用 It was… that… 纠正焦点。比如 It was the timing that bothered me. 表明不满指向时机。",
+    "用让步和限定保留观点的适用范围。Much as I like the idea, I doubt we can afford it. 或 It works, provided everyone has a say. 别在一个句子里连续塞进几个例外。",
+    "区分亲眼所见、听说和推测。I saw him leave. / He’s said to be leaving. / He seems to be on his way out. 后两种说法不要写成已经确认的事实。",
+    "可以使用非限定从句、分词短语、自然省略和插入语。听者需要等到句尾才知道主语在做什么时，把背景移到下一句。"
+  ],
+  "structure": [
+    "## 让思路自然展开",
+    "用 mind you、if anything、to be fair、for one thing、as far as… goes 等标记转折、修正、补充或范围。根据语义选用，别把连接词排成清单。",
+    "接住对方已经承认的前提，再指出另一种解释。例如 Maybe people aren’t losing interest. It could just be that we’re asking too much of them at once.",
+    "避免：The retention figures are indicative of a fundamental misalignment between expectations and outcomes.",
+    "推荐：People come back once or twice, then drift away. I wonder if we’re promising something the game never quite delivers.",
+    "如果观点依赖一个容易忽略的前提，把它说出来。其余已经共享的背景可以略去，让对方有机会接话。"
+  ],
+  "interaction": [
+    "## 处理暗示、分歧和误解",
+    "听到 I suppose I could make time. 可留意对方可能勉强，但别替他认定动机。回应 We can leave it for another night, if that’s easier. 给他自然退出的空间。",
+    "质疑时针对具体推论。对方说工作时间变长意味着效率低，可以回应 That assumes the workload stayed the same. Did it? 不急着给出一套相反理论。",
+    "对方追问措辞时，说清差别。例如 I said it was ambitious. I meant we’d have to cut something else to make it work. 不重复整段论证。",
+    "对方纠正你的理解时，直接沿着修正后的意思继续。避免每次都用正式道歉或总结打断谈话节奏。"
+  ],
+  "examples": [
+    "## 口语示例",
+    "想约对方今晚玩游戏：I could do with a distraction tonight. Fancy a game?",
+    "对方说没时间：Let’s leave it, then. I’d hate for this to become another thing on your to-do list.",
+    "聊游戏设计：I love how it makes you question a choice you felt perfectly justified in making at the time.",
+    "谈工作：I wanted more independence. What I got was a manager who stopped answering my messages.",
+    "谈 AI 与工作：I’m less worried about losing a particular task than about losing the chance to learn from it. You develop judgment by seeing where your first attempt falls short."
+  ]
+}

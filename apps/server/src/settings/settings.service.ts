@@ -12,7 +12,16 @@ const configSchema = z.object({
   apiKey: z.string().max(4096).optional(),
   voice: z.string().trim().max(200).optional(),
 }).strict();
-export type ServiceConfig = z.infer<typeof configSchema>;
+export const defaultContextWindow = 32768;
+export const maxOutputTokens = 2048;
+const llmSchema = configSchema.extend({
+  contextWindow: z.number().int().gt(maxOutputTokens).default(defaultContextWindow),
+});
+export type ServiceConfig = z.infer<typeof configSchema> & { contextWindow?: number };
+
+function parseConfig(key: string, input: unknown): ServiceConfig {
+  return parseBody<ServiceConfig>(key === 'llm' ? llmSchema : configSchema, input);
+}
 
 export function parseBody<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
@@ -32,7 +41,7 @@ export class SettingsService {
   async get(key: string): Promise<ServiceConfig | null> {
     this.key(key);
     const [row] = await this.database.db.select().from(settings).where(eq(settings.key, key));
-    return row ? parseBody(configSchema, row.value) : null;
+    return row ? parseConfig(key, row.value) : null;
   }
 
   async publicConfig(key: string) {
@@ -44,7 +53,7 @@ export class SettingsService {
 
   async save(key: string, body: unknown) {
     this.key(key);
-    const config = parseBody(configSchema, body);
+    const config = parseConfig(key, body);
     if (key === 'tts' && !config.voice) throw new BadRequestException('TTS voice is required');
     if (config.apiKey === undefined) config.apiKey = (await this.get(key))?.apiKey;
     await this.database.db.insert(settings).values({ key, value: config, version: 1, updatedAt: new Date() })

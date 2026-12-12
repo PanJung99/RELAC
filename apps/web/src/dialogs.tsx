@@ -154,6 +154,7 @@ function ServiceForm({
 }) {
   const [baseURL, setBaseURL] = useState(config?.baseURL ?? "");
   const [model, setModel] = useState(config?.model ?? "");
+  const [contextWindow, setContextWindow] = useState(String(config?.contextWindow ?? 32768));
   const [voice, setVoice] = useState(config?.voice ?? "");
   const [apiKey, setApiKey] = useState("");
   const [clearKey, setClearKey] = useState(false);
@@ -171,6 +172,7 @@ function ServiceForm({
           await api(`/settings/${service}`, "PUT", {
             baseURL,
             model,
+            ...(service === "llm" ? { contextWindow: Number(contextWindow) } : {}),
             ...(service === "tts" ? { voice } : {}),
             ...(clearKey ? { apiKey: "" } : apiKey ? { apiKey } : {}),
           });
@@ -204,6 +206,20 @@ function ServiceForm({
           placeholder="填写服务提供的模型 ID"
         />
       </label>
+      {service === "llm" && (
+        <label>
+          上下文窗口（Tokens）
+          <input
+            type="number"
+            required
+            min={2049}
+            step={1}
+            value={contextWindow}
+            onChange={(event) => setContextWindow(event.target.value)}
+          />
+          <span className="optional">填写模型实际支持的总长度，包含预留的 2,048 个输出 Token。</span>
+        </label>
+      )}
       <label>
         API Key <span className="optional">可选</span>
         <input

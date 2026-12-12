@@ -242,11 +242,67 @@ p {
   background: #678d6f;
 }
 .main-panel {
+  position: relative;
   min-width: 0;
   flex: 1;
   display: flex;
   flex-direction: column;
   background: radial-gradient(ellipse at 70% 30%, #fcfcf8, transparent 65%);
+}
+.coach-toggle, .coach-heading button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  color: #305d49;
+  background: #e7efe4;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.coach-toggle { padding: 9px 13px; gap: 6px; font-size: 12px; }
+.coach-toggle b {
+  background: #38664f;
+  color: white;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 12px;
+}
+.coach-panel {
+  position: absolute;
+  z-index: 3;
+  top: 92px;
+  right: 24px;
+  width: min(380px, calc(100% - 48px));
+  max-height: calc(100% - 260px);
+  display: flex;
+  flex-direction: column;
+  background: #fffefa;
+  border: 1px solid #dce5d8;
+  border-radius: 20px;
+  box-shadow: 0 14px 40px #20392924;
+  overflow: hidden;
+}
+.coach-heading { display: flex; justify-content: space-between; padding: 18px 20px; align-items: center; }
+.coach-heading h2 { font-size: 18px; margin-top: 4px; font-weight: 600; }
+.coach-heading button { width: 32px; height: 32px; font-size: 21px; }
+.coach-feed { overflow-y: auto; overscroll-behavior: contain; line-height: 1.65; overflow-wrap: anywhere; }
+.coach-feed section, .coach-status { padding: 16px 20px; border-top: 1px solid #e6ebdf; }
+.coach-feed small, .coach-status { color: #627762; }
+.coach-feed article { margin-top: 14px; }
+.coach-feed strong, .coach-note, .coach-status { font-size: 13px; }
+.coach-edit { margin: 6px 0; }
+.coach-edit del { color: #88675d; }
+.coach-example { padding: 10px 13px; border-radius: 10px; background: #edf3e9; color: #29523f; }
+.coach-note { margin-top: 9px; color: #526357; }
+@media (max-width: 760px) {
+  .coach-toggle { padding: 8px; gap: 4px; }
+  .coach-toggle svg { display: none; }
+  .coach-panel { top: 76px; right: 10px; width: min(380px, calc(100% - 20px)); max-height: calc(100% - 225px); }
+  .chat-header > div:first-child { min-width: 0; }
+  .chat-header h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-height: 480px) {
+  .coach-panel { top: 8px; max-height: calc(100% - 16px); }
 }
 .chat-header {
   height: 114px;
@@ -447,7 +503,18 @@ p {
   border-top: 1px solid #e9ece3;
   background: #f7f8f4;
 }
+.difficulty {
+  font: inherit;
+  font-size: 12px;
+  color: #315e4b;
+  background: #fff;
+  border: 1px solid #dce4d6;
+  border-radius: 8px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
 .voice-status {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: center;

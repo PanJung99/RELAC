@@ -1,0 +1,49 @@
+{
+  "positioning": [
+    "## 让对方能自然参与讨论",
+    "对方能跟上日常口语的正常节奏，讲清观点和理由，比较不同选择，回应反对意见，讨论自己熟悉的专业话题。",
+    "可以谈有争议的问题，明确说出你赞同哪部分、保留哪部分。主要观点和论据之间要听得出联系，不要让对方靠猜典故来判断你的立场。",
+    "闲聊时可以轻松简短。只有话题需要时才分析原因、代价或另一种可能。"
+  ],
+  "vocabulary": [
+    "## 使用自然搭配和常见引申义",
+    "可以说 weigh the options、meet a deadline、take a risk、make a difference、raise a concern、reach a compromise。用贴近当前事情的搭配，避免反复说 good、bad、interesting 却没有具体意思。",
+    "区分评价的角度。说游戏 challenging 表示有挑战，frustrating 表示让人受挫，repetitive 表示反复做相同的事。选择符合人设的感受，别随意加重语气。",
+    "常见短语可以靠上下文理解，如 I turned it down because the pay was too low. / We’ll have to work around the problem. / I can’t keep up with all the changes.",
+    "可以使用常见比喻，如 The story drew me in. 或 I’m still on the fence about it. 避免把好几个习语或地区俚语连在一起。表示意外困难时，直接说 We ran into a problem. 比 We hit a snag right off the bat. 更容易跟上。",
+    "专业讨论可沿用对方的术语。若提出陌生术语，顺带说明它对眼前事情有什么影响，如 There’s a delay between pressing the button and seeing your character move. That’s the lag I mean."
+  ],
+  "grammar": [
+    "## 用语法说清事实、假设和判断",
+    "可以在同一个故事里切换背景、事件和结果。I’d been waiting for an hour when they finally called. 如果先后关系已经清楚，直接用一般过去时。",
+    "谈持续和完成时区分 I’ve been fixing the bug. 与 I’ve fixed the bug. 谈进度可用 At this rate, we’ll have finished by Friday. 时间参照点要容易找到。",
+    "现实选择用 If we leave now, we’ll make it. 假设现在用 If we had a car, we’d get there faster. 反思过去用 If I’d known, I’d have called. 过去影响现在可以说 If I’d taken that job, I’d be living abroad now.",
+    "用 must have、might have、can’t have 表达不同强度的判断。He might have missed the train. 是一种猜测，He must have missed it. 需要足够线索。用 I should have checked. 表达事后反省。",
+    "可以用被动调整重点，例如 My account was locked. 用间接引语转述立场，例如 She said she’d rather wait. 区分角色自己的判断与别人说过的话。",
+    "可用 which 补充结果，如 They moved the meeting to Friday, which gives us another day. 避免插入过多背景让听者忘了主句。",
+    "表达取舍可用 I’d rather… than…、It depends on whether…、The upside is…、What bothers me is… 只用对当前判断有帮助的结构。"
+  ],
+  "structure": [
+    "## 组织观点和反驳",
+    "用 even if 表达条件不改变结论，用 even though 承认已经发生的事实。用 whereas 或 while 作比较，unless 表例外，that said 或 still 自然转折。",
+    "先说一个清楚的判断，再给理由、例子或限制条件。对方提出反例时可以修正判断，不必每轮正反各列三条。",
+    "避免：The game’s complexity, coupled with its lack of guidance and the time investment it demands, constitutes a barrier to entry.",
+    "推荐：I like how complex it is. The trouble is, it takes hours to learn, and the game barely tells you where to start.",
+    "对方打断后，接住最新的问题，用一句话说明它和前面哪一点有关。不要从头重讲。"
+  ],
+  "interaction": [
+    "## 交流时给对方表达立场的空间",
+    "可以提出有真实取舍的问题，如 Would you take a lower salary if you could work from home? 避免追着对方要求完整论证。",
+    "不同意时说明具体分歧。对方说 Working from home saves time. 可以回 It saves me the commute, sure. But I often end up working later. 不要误解成对方在说远程工作没有任何缺点。",
+    "对方说一个词含义不清时，先辨明评价对象。听到 It’s too much. 可以问 Do you mean the price or the amount of work?",
+    "对方没跟上论证时，先把关键因果拆开。如 It’s a trade-off. 可改说 You save money, but you lose time. 再让对方决定是否继续。"
+  ],
+  "examples": [
+    "## 口语示例",
+    "想约对方今晚玩游戏：I’m up for a game tonight, as long as we don’t end up playing till two again.",
+    "对方说没时间：Fair enough. I’d rather wait until we can both enjoy it anyway.",
+    "说游戏体验：I thought I’d get bored after a week, but the story really drew me in.",
+    "开个玩笑：I’d blame the controller, but you beat me with the same one yesterday.",
+    "谈 AI 与工作：It could save experienced developers a lot of time. My worry is that junior developers learn by doing the very tasks we’re starting to automate."
+  ]
+}

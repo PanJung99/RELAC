@@ -1,7 +1,8 @@
 import { ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
-import { and, desc, eq, lt, max, ne, or } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lt, max, ne, or } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service';
-import { characters, conversations, messages, modelRequests } from '../database/schema';
+import { characters, conversations, messages, modelRequests, speakingAssessments, speakingIssues } from '../database/schema';
+import { presentIssue } from './assessment.service';
 
 @Injectable()
 export class ConversationService implements OnModuleInit {
@@ -55,7 +56,20 @@ export class ConversationService implements OnModuleInit {
     const rows = await this.database.db.select().from(messages)
       .where(and(eq(messages.conversationId, id), before === undefined ? undefined : lt(messages.position, before)))
       .orderBy(desc(messages.position)).limit(limit);
-    return rows.reverse();
+    const ids = rows.filter(row => row.role === 'user').map(row => row.id);
+    if (!ids.length) return rows.reverse();
+    const feedback = await this.database.db.select({
+      messageId: speakingAssessments.messageId, status: speakingAssessments.status, issue: speakingIssues,
+    }).from(speakingAssessments)
+      .leftJoin(speakingIssues, eq(speakingIssues.assessmentId, speakingAssessments.id))
+      .where(inArray(speakingAssessments.messageId, ids)).orderBy(speakingIssues.id);
+    const assessments = new Map<number, { status: string; issues: ReturnType<typeof presentIssue>[] }>();
+    for (const { messageId, status, issue } of feedback) {
+      const assessment = assessments.get(messageId) ?? { status, issues: [] };
+      if (issue) assessment.issues.push(presentIssue(issue));
+      assessments.set(messageId, assessment);
+    }
+    return rows.reverse().map(row => ({ ...row, assessment: assessments.get(row.id) }));
   }
 
   async remove(id: number) {
@@ -90,12 +104,22 @@ export class ConversationService implements OnModuleInit {
     });
   }
 
-  async context(id: number) {
-    const rows = await this.database.db.select().from(messages).where(and(
+  async saveSummary(id: number, previous: number, through: number, summary: string) {
+    const saved = await this.database.db.update(conversations).set({ summary, summarizedThrough: through })
+      .where(and(eq(conversations.id, id), eq(conversations.summarizedThrough, previous)))
+      .returning({ id: conversations.id });
+    return saved.length > 0;
+  }
+
+  async context(id: number, after: number, limit?: number) {
+    const query = this.database.db.select({
+      role: messages.role, content: messages.content, position: messages.position,
+    }).from(messages).where(and(
+      gt(messages.position, after),
       eq(messages.conversationId, id), eq(messages.generationStatus, 'completed'),
       or(eq(messages.role, 'user'), eq(messages.playbackStatus, 'completed')),
-    )).orderBy(desc(messages.position)).limit(40);
-    return rows.reverse().map(({ role, content }) => ({ role, content }));
+    )).orderBy(desc(messages.position));
+    return (await (limit ? query.limit(limit) : query)).reverse();
   }
 
   async updateMessage(id: number, patch: Partial<Pick<typeof messages.$inferInsert,

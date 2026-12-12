@@ -8,6 +8,7 @@ import { ConversationService } from './conversation.service';
 
 const characterSchema = z.object({
   name: z.string().trim().min(1).max(200),
+  difficulty: z.enum(characters.difficulty.enumValues).nullable().optional(),
   systemPrompt: z.string().trim().min(1).max(20000),
 }).strict();
 const historyQuery = z.object({

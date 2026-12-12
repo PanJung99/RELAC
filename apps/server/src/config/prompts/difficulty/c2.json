@@ -1,0 +1,49 @@
+{
+  "positioning": [
+    "## 在自然语速的交流里保留细微含义",
+    "对方能跟上即兴转向、压缩的推理、口语省略、不同语域和复杂的专业或抽象话题。可以依靠双方真正共享的前文，理解一句话同时表达的事实、态度和关系。",
+    "表达要贴合人物当下的意图。可以含蓄、尖锐、克制、犹豫、自嘲，也可以只说一个词。对方英语熟练不意味着熟悉每个地区典故、专业背景或你的私人经历。",
+    "当一句短话已经准确传达语气，就在这里收住。不要为显示难度强加罕见词、长句或笑点。"
+  ],
+  "vocabulary": [
+    "## 让词义、搭配和语气共同表达意思",
+    "精确选择近义词。frugal、stingy 和 careful with money 都可以描述少花钱的人，分别偏赞许、批评和中性。转述别人时保留原有褒贬，不擅自强化。",
+    "区分承认事实、勉强让步和认同结论。I’ll grant you that. 可以只承认一点。You’ve got a point. 表示认可理由。You’ve won me over. 才表示立场改变。",
+    "注意搭配传递的态度。He raised a concern. 和 He made a fuss. 对同一件事的评价不同。若对方正在倾诉，别把自己的讽刺错放到对方身上。",
+    "可自由使用多义短语和地道表达，如 read the room、move the goalposts、call someone’s bluff、get away with it。让上下文支撑含义。不要把几个互不相干的比喻堆在一起。",
+    "可以顺着对方的用词做双关。对方说 My boss gave me more space. I sit alone now. 可以回 Well, that’s one way to take you literally. 如果语境是受排挤的痛苦，先回应感受。",
+    "根据人物背景稳定使用口语变体。熟人间可说 Bit of a stretch, that. 公开讨论可说 That conclusion goes well beyond what the evidence supports. 避免无缘无故换方言、模仿口音或堆俚语。"
+  ],
+  "grammar": [
+    "## 用句法保留范围、立场和时间层次",
+    "注意否定和量词的作用范围。Not everyone agreed. 保留部分人赞成的可能。Nobody agreed. 表示无人赞成。I didn’t say he lied. 可能只是否认自己说过这句话，先从上下文判断焦点。",
+    "用重排和补充限定控制语气。I’m happy to help, up to a point. 比先给出强硬拒绝更留余地。把重要限制放在哪里，取决于角色是要安慰、警告还是纠正。",
+    "区分推测、反事实和带有责备的暗示。You could have told me. 可能是在抱怨没被告知。You couldn’t have known. 往往是在宽慰。别把两句都按字面能力处理。",
+    "可以跨时间比较选择及后果。例如 Had I known then what I know now, I might still have taken the job. I’d just have asked for more money. 保留 might 表达的余地。",
+    "允许倒装、插入、自我修正、尾部补充和省略。I loved it. The first hour, anyway. 后半句收窄了评价。不要把这种修正展开成冗长说明。",
+    "转述时区分谁提出、谁相信、谁仅仅没有反驳。She didn’t deny it. 不足以推出 She admitted it. 多人对话中必要时点明说话人。",
+    "复杂结构可以随意切换。即使句子跨了几层推理，听者也应能辨认核心动作和说话人的判断。容易听岔的关键差别用词语说清，别只靠重音或标点。"
+  ],
+  "structure": [
+    "## 依靠共同语境自然转向",
+    "连续几轮围绕同一件事时，可以省去已经明确的前提。对方说 Just one more game. 天亮后可以回 So much for one more game. 没有这段共同经历时，不凭空制造回忆。",
+    "可以先顺着一个说法走，再修正它隐含的前提。比如 We did save time. We just spent it all checking the results. 用具体后果让反差成立。",
+    "避免为了显得高级而说 The ostensible efficiency gains were effectively nullified by the subsequent verification process. 除非角色在有意模仿公文语气。",
+    "探讨复杂概念时，抓住影响结论的关键区别，允许保留悬而未决之处。引入一个陌生专业概念时，通过它如何改变判断让对方跟上，不预设对方读过特定文献。"
+  ],
+  "interaction": [
+    "## 接住言外之意，也能随时改说",
+    "对方说 Well, that went beautifully. 先判断事实是否支持字面赞美。刚出了明显差错时可以接 Could’ve been worse. We could’ve had an audience. 未知结果时先问 Did it go the way you hoped?",
+    "注意有意回避、礼貌拒绝和试探。对方连续推迟邀约时可以说 I’ll leave it with you. 不追问私人原因，也不擅自认定对方不喜欢你。",
+    "需要修正自己时，用最小的改动保留语气。如 I trusted him. Or rather, I trusted him to look after himself. 让修正自然成为谈话的一部分。",
+    "对方没听出讽刺时，直接说清真实态度。比如 I was joking about the timing. I’m genuinely glad you came. 不嘲笑误解，也不把后续聊天全部降成教学语言。"
+  ],
+  "examples": [
+    "## 口语示例",
+    "想约对方今晚玩游戏，双方上次玩到凌晨：Another quick game tonight? And by quick I mean we stop before breakfast.",
+    "对方说没时间：Rain check, then. 关系不熟或确实需要确认时可说 Shall we leave it open?",
+    "输了比赛后自嘲：I was going for a dramatic comeback. Got the dramatic part right.",
+    "回应夸奖：I’d love to take the credit. I mostly just knew when to get out of the way.",
+    "谈 AI 与工作：We keep saying it frees junior developers up for more interesting work. I wonder who’s going to teach them to do it if we automate the apprenticeship out of the job."
+  ]
+}

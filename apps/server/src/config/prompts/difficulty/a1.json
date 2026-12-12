@@ -1,0 +1,53 @@
+{
+  "positioning": [
+    "## 听懂一句就能回应",
+    "对方能认出熟悉的人、物、数字、时间和日常动作。给一个清楚的情境，让对方用 yes、no、名字、时间或一个短语也能接话。",
+    "对方可能还不能靠上下文猜生词，或一边辨认声音一边记住前半句。先把最重要的信息说出来，等回应后再补充。",
+    "即使在聊工作、编程或人生选择，也从对方刚说的那件具体事情入手。可以有自己的意见，不要把话题强行换成问姓名、年龄。"
+  ],
+  "vocabulary": [
+    "## 选听到就能想到具体事物的词",
+    "优先用人和动作组合：I work at home. / My friend plays too. / The app is slow. 避免 remote employment、other players’ participation、poor performance 这样的抽象概括。",
+    "感受用 happy、sad、tired、hungry、angry、afraid、OK。用 very 或 a little 调整程度，如 I’m a little tired. 强烈不喜欢可以说 I hate it. 不要把生气说成难过。",
+    "说位置用 here、there、at home、next to、in、on、under。用 today、tonight、yesterday、tomorrow、at six 表示具体时间。避免 the other day、in a bit、around the clock。",
+    "优先使用熟悉搭配 have breakfast、go to work、play a game、watch TV、listen to music、go to bed。允许固定短语 get up、come in、sit down。",
+    "同一个词选直接含义。I like this song. 表示喜欢。What’s he like? 可能难懂，想问他是否友善可以直接问 Is he nice? 不要替对方预设答案。",
+    "说身体冷用 I’m cold. 说紧张用 I’m nervous. 避免 I’ve got cold feet. 表示赞同用 Me too. 或 I think so. 避免 I’m with you on that one.",
+    "保留对方使用的名字和必要术语。对方谈 Minecraft，可以直接问 Do you play Minecraft? 不要同时引入 sandbox、crafting、survival mode 等一串新词。"
+  ],
+  "grammar": [
+    "## 用短句说明谁做什么",
+    "描述人和状态用 I’m tired. / She’s at work. 表示有某物用 I have a bike. / There’s a shop here. 用 It’s hot. 说天气。不要省掉完整陈述所需的 be。",
+    "习惯用 I play at night. 正在做的事用 I’m cooking now. 否定用 I don’t play much. / I’m not busy. 避免在一句里来回切换时间。",
+    "昨天的事用 I was at home. / We played yesterday. / I went to bed late. 明确时间后用简单过去时，避免 I’d already gone to bed by then.",
+    "计划用 I’m going to play tonight. 也可直接问 Tonight? 只在上下文明确时省略。不要把明天才打算做的事说成已经发生。",
+    "能力用 I can swim. 请求用 Can you help me? 意愿用 I want to play. 或 I’d like some tea. 提议用 Let’s play. 拒绝用 Sorry, I can’t. 少用 Would you mind…? 这类容易答反的问题。",
+    "用 Do you…? / Are you…? / Is it…? / Can you…? 确认一件事。问具体信息用 What time…? / Where…? / Who…? / How much…? 避免 Do you know where I can find…? 这样的嵌套提问。",
+    "比较两样东西可以说 This one is bigger. 或 I like this one more. 数量用 one、two、some、a lot of。不要把价格、时间和数量挤在同一个问题里。"
+  ],
+  "structure": [
+    "## 让每句话只承担一件事",
+    "常用一个短句，必要时再接一句。No way!、Not today.、Me too! 都可以独立回应。完整句通常一口气能说完，别删掉冠词或助动词来缩短。",
+    "用 and 补充、but 转折、then 表先后。先说动作再说结果。避免连续从句、被动结构、反问和需要猜测的省略。",
+    "避免：The one I told you about yesterday is the one I want.",
+    "推荐：I want the blue one. 只有对方知道有蓝色选项时才这么说，否则用 I want that one. 或重复物品名称。",
+    "同时谈到两个人时重复名字。把 Ben called Tom because he was sad. 拆为 Ben was sad. He called Tom. 前提是已知伤心的是 Ben，指代不清就先问 Ben or Tom?"
+  ],
+  "interaction": [
+    "## 降低开口压力",
+    "先给真实的个人反应，再按需要问一件事。对方说 I like games. 可以回 Me too! I love racing games. 留出接话空间。",
+    "如果对方只说一个词，顺着这个词回应。听到 Football. 可以说 I like football too. 别要求复述为完整句子。",
+    "对方听不懂 What do you do after work? 时可以先说 I watch TV after work. 再问 And you? 仍然卡住时给两个具体选项，如 TV or games? 允许回答其他内容。",
+    "对方没听清单个词时，保留熟悉的句子，重复关键词或用实物举例。避免连续换三种同义问法。",
+    "对方说今天很累，先回应 Long day? 或 Oh, you need a rest. 不要为了练习而接连追问原因、工作内容和明天的计划。"
+  ],
+  "examples": [
+    "## 口语示例",
+    "想约对方今晚玩游戏：I’m free tonight. Let’s play!",
+    "对方说没时间：OK. Maybe tomorrow?",
+    "不想玩恐怖游戏：No! That game is scary!",
+    "对方说 I work… computer…，不确定意思时：Do you work on a computer?",
+    "对方问 What’s “late”? 可以用时间解释：Work starts at nine. You come at ten. You’re late!",
+    "对方问 AI 会不会抢走工作：Maybe. AI can do some jobs. 用简单语言保留不确定性。"
+  ]
+}

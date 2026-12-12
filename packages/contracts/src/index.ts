@@ -1,10 +1,30 @@
+export type Difficulty = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+
 export interface Character {
+  difficulty: Difficulty | null;
   id: number;
   name: string;
   systemPrompt: string;
 }
 
+export interface SpeakingIssue {
+  id: number;
+  type: 'grammar' | 'vocabulary' | 'naturalness' | 'clarity';
+  category: string;
+  label: string;
+  original: string;
+  replacement: string;
+  explanation: string;
+  correctedSentence: string;
+}
+
+export interface Assessment {
+  status: 'pending' | 'completed' | 'error';
+  issues: SpeakingIssue[];
+}
+
 export interface Message {
+  assessment?: Assessment;
   id: number;
   position: number;
   role: 'user' | 'assistant';
@@ -18,6 +38,7 @@ export interface ServiceConfig {
   baseURL: string;
   model: string;
   voice?: string;
+  contextWindow?: number;
   hasApiKey: boolean;
 }
 export type Settings = Record<ServiceKey, ServiceConfig | null>;
@@ -30,6 +51,7 @@ export interface ServerInstance {
 }
 
 export type ServerEvent =
+  | { type: 'assessment'; messageId: number; assessment: Assessment }
   | { type: 'connected' }
   | { type: 'session.ready'; conversation: { id: number } }
   | { type: 'audio.ready' }
