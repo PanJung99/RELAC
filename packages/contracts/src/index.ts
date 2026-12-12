@@ -33,6 +33,7 @@ export type ServerEvent =
   | { type: 'connected' }
   | { type: 'session.ready'; conversation: { id: number } }
   | { type: 'audio.ready' }
+  | { type: 'turn.interrupted'; messageId?: number; discarded?: boolean }
   | { type: 'transcript' | 'assistant.start'; message: Message }
   | { type: 'assistant.delta'; messageId: number; text: string }
   | { type: 'assistant.completed'; messageId: number; content: string }

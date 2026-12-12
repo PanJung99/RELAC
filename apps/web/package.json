@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@relac/markdown": "workspace:*",
     "@relac/client": "workspace:*",
     "@relac/contracts": "workspace:*",
     "react": "^19.3.1",

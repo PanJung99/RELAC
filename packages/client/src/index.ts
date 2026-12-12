@@ -1,3 +1,42 @@
+export const canHoldToTalk = (phase: string) =>
+  ['ready', 'thinking', 'synthesizing', 'playing', 'playblocked'].includes(phase);
+
+export class HoldToTalk {
+  private pressed = false;
+  private startedAt?: number;
+  private releasedEarly = false;
+  interrupting = false;
+
+  begin(phase: string) {
+    if (this.pressed || !canHoldToTalk(phase)) return false;
+    this.pressed = true;
+    this.startedAt = undefined;
+    this.releasedEarly = false;
+    this.interrupting = phase !== 'ready';
+    return true;
+  }
+
+  recording() {
+    if (this.pressed) this.startedAt = Date.now();
+    return !this.releasedEarly;
+  }
+
+  release(cancel: boolean) {
+    if (!this.pressed) return;
+    this.pressed = false;
+    if (this.startedAt === undefined) {
+      this.releasedEarly = true;
+      return;
+    }
+    return cancel || Date.now() - this.startedAt < 300 ? 'cancel' : 'send';
+  }
+
+  reset() {
+    this.pressed = this.releasedEarly = this.interrupting = false;
+    this.startedAt = undefined;
+  }
+}
+
 export function createApi(baseURL = '') {
   const base = baseURL.replace(/\/$/, '');
   return async function api<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {

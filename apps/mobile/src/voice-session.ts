@@ -1,4 +1,4 @@
-import { createApi } from '@relac/client';
+import { createApi, HoldToTalk } from '@relac/client';
 import type { Message, ServerEvent } from '@relac/contracts';
 
 export type VoicePhase = 'connecting' | 'ready' | 'preparing' | 'recording' | 'uploading' |
@@ -18,6 +18,7 @@ interface Events {
   error(message: string): void;
   history(messages: Message[]): void;
   message(message: Message): void;
+  discard(id: number): void;
   patch(id: number, patch: Partial<Message> | ((message: Message) => Partial<Message>)): void;
 }
 
@@ -36,6 +37,7 @@ export class VoiceSession {
   private audioSize = 0;
   private expectedSize = 0;
   private completePlayback?: () => void;
+  private hold = new HoldToTalk();
   conversationId?: number;
 
   constructor(baseURL: string, characterId: number, audio: AudioDriver, events: Events,
@@ -50,6 +52,7 @@ export class VoiceSession {
       this.queue = this.queue.then(async () => {
         if (this.disposed) return;
         if (typeof data === 'string') await this.receive(JSON.parse(data) as ServerEvent, characterId);
+        else if (this.hold.interrupting) return;
         else if (data instanceof ArrayBuffer) this.receiveAudio(new Uint8Array(data));
         else throw new Error('收到不支持的音频数据');
       }).catch(error => {
@@ -65,6 +68,7 @@ export class VoiceSession {
   }
 
   private setPhase(phase: VoicePhase) {
+    if (phase === 'ready' || phase === 'disconnected') this.hold.reset();
     this.phase = phase;
     if (!this.disposed) this.events.phase(phase);
   }
@@ -93,6 +97,15 @@ export class VoiceSession {
   }
 
   private async receive(event: ServerEvent, characterId: number) {
+    if (event.type === 'turn.interrupted') {
+      this.hold.interrupting = false;
+      if (event.messageId) {
+        if (event.discarded) this.events.discard(event.messageId);
+        else this.events.patch(event.messageId, { playbackStatus: 'completed' });
+      }
+      return;
+    }
+    if (this.hold.interrupting && event.type !== 'assistant.completed') return;
     switch (event.type) {
       case 'connected':
         this.send({ type: 'session.start', characterId });
@@ -109,6 +122,7 @@ export class VoiceSession {
       case 'audio.ready':
         if (this.phase !== 'preparing') return;
         clearTimeout(this.timer);
+        if (!this.hold.recording()) return this.cancelRecording();
         this.audio.record();
         this.setPhase('recording');
         this.timer = setTimeout(() => void this.finishRecording(), 80000);
@@ -145,10 +159,9 @@ export class VoiceSession {
         for (const part of this.parts) { audio.set(part, offset); offset += part.length; }
         this.parts = [];
         const messageId = event.messageId;
-        let ended = false;
+        const ended = () => this.disposed || this.completePlayback !== completed;
         const completed = () => {
-          if (this.disposed || ended) return;
-          ended = true;
+          if (ended()) return;
           this.completePlayback = undefined;
           this.send({ type: 'playback.completed', messageId });
           this.events.patch(messageId, { playbackStatus: 'completed' });
@@ -157,15 +170,14 @@ export class VoiceSession {
         try {
           await this.audio.play(audio, {
             started: () => {
-              if (this.disposed || ended) return;
+              if (ended()) return;
               this.send({ type: 'playback.started', messageId });
               this.events.patch(messageId, { playbackStatus: 'playing' });
               this.setPhase('playing');
             },
             completed,
             failed: message => {
-              if (this.disposed || ended) return;
-              ended = true;
+              if (ended()) return;
               this.completePlayback = undefined;
               this.send({ type: 'playback.failed', messageId });
               this.events.patch(messageId, { playbackStatus: 'failed' });
@@ -173,8 +185,7 @@ export class VoiceSession {
             },
           });
         } catch (error) {
-          if (!ended && !this.disposed) {
-            ended = true;
+          if (!ended()) {
             this.completePlayback = undefined;
             this.send({ type: 'playback.failed', messageId });
             this.events.patch(messageId, { playbackStatus: 'failed' });
@@ -210,8 +221,29 @@ export class VoiceSession {
     this.audio.stop();
   }
 
-  async startRecording() {
-    if (this.disposed || this.phase !== 'ready') return;
+  releaseHold(cancel = false) {
+    const action = this.hold.release(cancel);
+    if (this.phase !== 'recording') return;
+    if (action === 'cancel') this.cancelRecording();
+    if (action === 'send') void this.finishRecording();
+  }
+
+  private cancelRecording() {
+    clearTimeout(this.timer);
+    this.audio.stop();
+    this.send({ type: 'audio.cancel' });
+    this.setPhase('ready');
+  }
+
+  async startRecording(hold = false) {
+    if (this.disposed || (hold ? !this.hold.begin(this.phase) : this.phase !== 'ready')) return;
+    if (this.hold.interrupting) {
+      this.completePlayback = undefined;
+      this.audio.stop();
+      this.audioId = undefined;
+      this.parts = [];
+      this.send({ type: 'turn.interrupt' });
+    }
     this.events.error('');
     this.setPhase('preparing');
     try {

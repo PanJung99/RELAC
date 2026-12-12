@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Modal, Platform,
+  ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Linking, Modal, Platform,
   Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { createApi } from '@relac/client';
+import { canHoldToTalk, createApi } from '@relac/client';
+import { messageRuns } from '@relac/markdown';
 import type { Character, Message, Settings } from '@relac/contracts';
 import { useServerDiscovery, type DiscoveredServer } from './discovery';
 import { NativeAudio } from './native-audio';
@@ -132,6 +133,10 @@ function Chat({ server, character, back }: {
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const session = useRef<VoiceSession | null>(null);
+  const [hold, setHold] = useState(false);
+  const [cancel, setCancel] = useState(false);
+  const startY = useRef(0);
+  const enabled = configured && canHoldToTalk(phase);
   const list = useRef<FlatList<Message>>(null);
 
   useEffect(() => {
@@ -152,6 +157,7 @@ function Chat({ server, character, back }: {
     }, () => lifecycle.ensurePermission(getRecordingPermissionsAsync, requestRecordingPermissionsAsync));
     const voice = new VoiceSession(server.baseURL, character.id, audio, {
       phase: setPhase, error: setError,
+      discard: id => setMessages(rows => rows.filter(row => row.id !== id)),
       history: rows => { setMessages(rows); setHasMore(rows.length === 50); },
       message: message => setMessages(rows => [...rows.filter(row => row.id !== message.id), message].sort((a, b) => a.position - b.position)),
       patch: (id, patch) => setMessages(rows => rows.map(row => row.id === id ?
@@ -191,13 +197,47 @@ function Chat({ server, character, back }: {
       renderItem={({ item }) => <View style={[s.message, item.role === 'user' && s.userMessage]}>
         <Text style={s.caption}>{item.role === 'user' ? '你' : character.name}</Text>
         <View style={[s.bubble, item.role === 'user' && s.userBubble]}><Text selectable style={s.messageText}>
-          {item.content || (item.generationStatus === 'failed' ? '这次回复没有生成成功' : '正在想…')}
+          {item.role === 'assistant' && item.content ? messageRuns(item.content).map((run, i) =>
+            <Text key={i} style={{
+              fontWeight: run.bold ? '700' : undefined,
+              fontStyle: run.italic || run.quote ? 'italic' : undefined,
+              color: run.quote ? colors.muted : colors.ink,
+              fontFamily: run.code ? Platform.select({ ios: 'Menlo', android: 'monospace' }) : undefined,
+              backgroundColor: run.code ? colors.pale : undefined,
+              textDecorationLine: run.href ? 'underline' : run.strike ? 'line-through' : undefined,
+            }} onPress={run.href ? () => void Linking.openURL(run.href!).catch(() => setError('链接无法打开')) : undefined}>
+              {run.text}
+            </Text>) : item.content || (item.generationStatus === 'failed' ? '这次回复没有生成成功' : '正在想…')}
         </Text></View>
         {(item.generationStatus === 'failed' || item.playbackStatus === 'failed') &&
           <Text style={s.error}>{item.generationStatus === 'failed' ? '生成失败' : '语音未播放完成'}</Text>}
       </View>} />
     <View style={s.composer}>
-      <Text style={s.caption}>{phaseLabels[phase]}</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={s.caption}>{phaseLabels[phase]}</Text>
+        <Pressable accessibilityRole="button" hitSlop={6} disabled={!canHoldToTalk(phase)}
+          onPress={() => setHold(value => !value)}>
+          <Text style={{ color: colors.green, paddingVertical: 6 }}>切换到{hold ? '点击' : '按住'}说话</Text>
+        </Pressable>
+      </View>
+      {hold && phase !== 'disconnected' ?
+        <View accessibilityRole="button" accessibilityState={{ disabled: !enabled }}
+          style={[s.button, !enabled && phase !== 'recording' && s.dim, cancel && { backgroundColor: colors.error }]}
+          onStartShouldSetResponder={() => enabled}
+          onResponderGrant={event => {
+            startY.current = event.nativeEvent.pageY;
+            setCancel(false);
+            void session.current?.startRecording(true);
+          }}
+          onResponderMove={event => setCancel(startY.current - event.nativeEvent.pageY >= 60)}
+          onResponderRelease={event => {
+            session.current?.releaseHold(startY.current - event.nativeEvent.pageY >= 60);
+            setCancel(false);
+          }}
+          onResponderTerminate={() => { session.current?.releaseHold(true); setCancel(false); }}>
+          <Text style={s.buttonText}>{cancel ? '松开取消' : phase === 'recording' ? '松开发送' :
+            enabled && phase !== 'ready' ? '按住打断并说话' : '按住说话'}</Text>
+        </View> :
       <Button title={phase === 'recording' ? '■　说完了，发送' : phase === 'playing' ? '■　停止播放' : phase === 'disconnected' ? '重新连接' : '●　点击开始说话'}
         disabled={phase !== 'disconnected' && phase !== 'playing' && (!configured || !['ready', 'recording'].includes(phase))}
         onPress={() => {
@@ -205,8 +245,8 @@ function Chat({ server, character, back }: {
           else if (phase === 'recording') void session.current?.finishRecording();
           else if (phase === 'playing') session.current?.stopPlayback();
           else void session.current?.startRecording();
-        }} />
-      <Text style={s.caption}>{phase === 'recording' ? '慢慢说，说完后点击发送。' : '无需组织完美的句子。'}</Text>
+        }} />}
+      <Text style={s.caption}>{hold ? '松开发送，上滑取消。' : phase === 'recording' ? '慢慢说，说完后点击发送。' : '无需组织完美的句子。'}</Text>
     </View>
   </SafeAreaView>;
 }

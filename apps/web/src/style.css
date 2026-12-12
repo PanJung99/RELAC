@@ -416,6 +416,19 @@ p {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.message-bubble .quote {
+  color: #567365;
+  font-style: italic;
+}
+.message-bubble code {
+  background: #eaf0e7;
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.message-bubble a {
+  color: #315e4b;
+  text-decoration: underline;
+}
 .user .message-bubble {
   background: #e7eee2;
   border-color: #e0e8d9;
@@ -474,6 +487,18 @@ p {
   font-size: 13px;
   box-shadow: 0 5px 13px #365f4a16;
 }
+.mode-switch {
+  color: #315e4b;
+  font-size: 12px;
+  padding: 3px 8px;
+  border-left: 1px solid #ced9c9;
+}
+.hold-button {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.hold-button[aria-disabled="true"]:not(.is-recording) { opacity: .55; }
 .record-button.is-recording {
   background: #8e544a;
   border-color: #8e544a;

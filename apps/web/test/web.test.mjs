@@ -60,6 +60,8 @@ test(
     wav.write("data", 36);
     wav.writeUInt32LE(wav.length - 44, 40);
     let inputSize = 0;
+    let spoken;
+    const reply = 'Nice to **“hear”** from [you](https://example.com)!';
     const provider = createServer(async (req, res) => {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
@@ -77,11 +79,13 @@ test(
           choices: [{ index: 0, delta, finish_reason }],
         });
         res.write(
-          `data: ${JSON.stringify(part({ role: "assistant", content: "Nice to hear from you!" }))}\n\n`,
+          `data: ${JSON.stringify(part({ role: "assistant", content: reply.slice(0, 9) }))}\n\n`,
         );
+        res.write(`data: ${JSON.stringify(part({ content: reply.slice(9) }))}\n\n`);
         res.write(`data: ${JSON.stringify(part({}, "stop"))}\n\n`);
         res.end("data: [DONE]\n\n");
       } else if (req.url === "/v1/audio/speech") {
+        spoken = JSON.parse(Buffer.concat(chunks).toString()).input;
         res.setHeader("Content-Type", "audio/wav");
         res.end(wav);
       } else {
@@ -171,9 +175,8 @@ test(
       await expect(
         page.getByText("Hello from the microphone.", { exact: true }),
       ).toBeVisible();
-      await expect(
-        page.getByText("Nice to hear from you!", { exact: true }),
-      ).toBeVisible();
+      await expect(page.locator(".message-bubble strong")).toHaveText("“hear”");
+      await expect(page.getByRole("link", { name: "you", exact: true })).toHaveAttribute("href", "https://example.com");
       const playback = page.getByRole("button", { name: "播放角色回复" });
       if (await playback.isVisible()) await playback.click();
       await page.getByRole("button", { name: "停止播放", exact: true }).click();
@@ -185,10 +188,29 @@ test(
         await fetch(`${address}/api/conversations/1/messages`)
       ).json();
       assert.equal(history.at(-1).playbackStatus, "completed");
+      assert.equal(history.at(-1).content, reply);
+      assert.equal(spoken, 'Nice to “hear” from you!');
       await page.reload();
-      await expect(
-        page.getByText("Nice to hear from you!", { exact: true }),
-      ).toBeVisible();
+      await expect(page.locator(".message-bubble strong")).toHaveText("“hear”");
+      await page.getByRole("button", { name: "切换到按住说话" }).click();
+      const hold = page.locator(".hold-button");
+      await page.keyboard.down("Space");
+      await expect(hold).toHaveText("松开发送");
+      await page.waitForTimeout(500);
+      await page.keyboard.up("Space");
+      await expect(page.locator(".message-bubble strong")).toHaveCount(2);
+      await expect(page.locator(".voice-status")).toContainText("正在说话");
+      await hold.hover();
+      const box = await hold.boundingBox();
+      await page.mouse.down();
+      await expect(hold).toHaveText("松开发送");
+      await page.mouse.move(box.x + 10, box.y - 90);
+      await expect(hold).toHaveText("松开取消");
+      await page.mouse.up();
+      await expect(hold).toHaveText("按住说话");
+      history = await (await fetch(`${address}/api/conversations/1/messages`)).json();
+      assert.equal(history.length, 4);
+      assert.equal(history.at(-1).playbackStatus, "completed");
       const conversations = await (
         await fetch(`${address}/api/conversations`)
       ).json();

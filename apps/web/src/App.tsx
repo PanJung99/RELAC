@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { messageRuns } from "@relac/markdown";
+import { canHoldToTalk } from "@relac/client";
 import { api, type Character, type Message, type Settings } from "./api";
 import { CharacterEditor, SettingsDialog } from "./dialogs";
 import { VoiceSession, type VoicePhase } from "./voice-session";
@@ -48,10 +50,47 @@ export function App() {
   const [hasMore, setHasMore] = useState(false);
   const [retry, setRetry] = useState(0);
   const voice = useRef<VoiceSession | null>(null);
+  const [hold, setHold] = useState(false);
+  const [cancel, setCancel] = useState(false);
+  const pointer = useRef<{ id: number; y: number } | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const selected = characters.find((character) => character.id === selectedId);
   const configured = Boolean(settings.llm && settings.asr && settings.tts);
   const locked = !["ready", "disconnected", "connecting"].includes(phase);
+
+  useEffect(() => {
+    if (!hold || !configured || settingsOpen || editor) return;
+    let space = false;
+    function down(event: KeyboardEvent) {
+      if (event.code !== "Space" || event.altKey || event.ctrlKey || event.metaKey ||
+          (event.target instanceof HTMLElement && (event.target.isContentEditable ||
+            event.target.closest("input, textarea, select, a, button:not(.record-button)")))) return;
+      event.preventDefault();
+      if (event.repeat || pointer.current) return;
+      space = true;
+      void voice.current?.startRecording(true);
+    }
+    function up(event: KeyboardEvent) {
+      if (event.code !== "Space" || !space) return;
+      space = false;
+      voice.current?.releaseHold();
+    }
+    function abort() {
+      space = false;
+      pointer.current = null;
+      setCancel(false);
+      voice.current?.releaseHold(true);
+    }
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", abort);
+    return () => {
+      abort();
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", abort);
+    };
+  }, [hold, configured, settingsOpen, editor, selectedId]);
 
   async function refreshSettings() {
     setSettings(await api<Settings>("/settings"));
@@ -88,6 +127,7 @@ export function App() {
     setPhase("connecting");
     const session = new VoiceSession(selectedId, {
       phase: setPhase,
+      discard: id => setMessages(rows => rows.filter(row => row.id !== id)),
       error: setError,
       history: (rows) => {
         setMessages(rows);
@@ -325,7 +365,15 @@ export function App() {
                     {message.role === "user" ? "你" : selected?.name}
                   </span>
                   <div className="message-bubble">
-                    {message.content ||
+                    {message.role === "assistant" && message.content ? messageRuns(message.content).map((run, i) => {
+                      let text = <span>{run.text}</span>;
+                      if (run.code) text = <code>{text}</code>;
+                      if (run.bold) text = <strong>{text}</strong>;
+                      if (run.italic) text = <em>{text}</em>;
+                      if (run.strike) text = <s>{text}</s>;
+                      if (run.href) text = <a href={run.href} target="_blank" rel="noopener noreferrer">{text}</a>;
+                      return <span key={i} className={run.quote ? "quote" : undefined}>{text}</span>;
+                    }) : message.content ||
                       (message.generationStatus === "failed" ? (
                         "这次回复没有生成成功"
                       ) : (
@@ -352,6 +400,10 @@ export function App() {
               className={`status-dot ${phase === "recording" || phase === "playing" ? "active" : ""}`}
             />
             {selected ? phaseNames[phase] : "先选择一个角色"}
+            <button className="mode-switch" disabled={!canHoldToTalk(phase)}
+              onClick={event => { event.currentTarget.blur(); setHold(!hold); }}>
+              切换到{hold ? "点击" : "按住"}说话
+            </button>
           </div>
           <div className="voice-controls">
             <span className="sound-bars" aria-hidden="true">
@@ -365,7 +417,36 @@ export function App() {
                 />
               ))}
             </span>
-            <button
+            {hold && phase !== "disconnected" ? (
+              <button className={`record-button hold-button ${phase === "recording" ? "is-recording" : ""}`}
+                aria-disabled={!configured || !canHoldToTalk(phase)}
+                onContextMenu={event => event.preventDefault()}
+                onPointerDown={event => {
+                  if (!configured || !canHoldToTalk(phase) || !event.isPrimary || event.button !== 0 || pointer.current) return;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  pointer.current = { id: event.pointerId, y: event.clientY };
+                  void voice.current?.startRecording(true);
+                }}
+                onPointerMove={event => {
+                  if (pointer.current?.id === event.pointerId) setCancel(pointer.current.y - event.clientY >= 60);
+                }}
+                onPointerUp={event => {
+                  if (pointer.current?.id !== event.pointerId) return;
+                  voice.current?.releaseHold(pointer.current.y - event.clientY >= 60);
+                  pointer.current = null;
+                  setCancel(false);
+                }}
+                onLostPointerCapture={event => {
+                  if (pointer.current?.id !== event.pointerId) return;
+                  pointer.current = null;
+                  setCancel(false);
+                  voice.current?.releaseHold(true);
+                }}>
+                <MicIcon />
+                {cancel ? "松开取消" : phase === "recording" ? "松开发送" :
+                  canHoldToTalk(phase) && phase !== "ready" ? "按住打断并说话" : "按住说话"}
+              </button>
+            ) : <button
               className={`record-button ${phase === "recording" ? "is-recording" : ""}`}
               disabled={
                 !selected ||
@@ -399,7 +480,7 @@ export function App() {
                         ? "重新连接"
                         : "点击开始说话"}
               </span>
-            </button>
+            </button>}
             <span className="sound-bars mirrored" aria-hidden="true">
               {Array.from({ length: 9 }, (_, i) => (
                 <i key={i} style={{ height: `${8 + ((i * 7) % 19)}px` }} />
@@ -407,7 +488,7 @@ export function App() {
             </span>
           </div>
           <p className="composer-help">
-            {phase === "recording"
+            {hold ? "按住按钮或空格键说话，松开发送，上滑取消。" : phase === "recording"
               ? "慢慢说，说完后点击发送。"
               : phase === "playing"
                 ? "可以停止播放，继续说话。"

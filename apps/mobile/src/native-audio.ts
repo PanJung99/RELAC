@@ -73,8 +73,9 @@ export class NativeAudio implements AudioDriver {
 
   async play(audio: Uint8Array, callbacks: { started(): void; completed(): void; failed(message: string): void }) {
     this.clearPlayback();
+    const version = this.playbackVersion;
     await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, shouldPlayInBackground: false });
-    if (this.disposed) return;
+    if (this.disposed || version !== this.playbackVersion) return;
     const file = new File(Paths.cache, `relac-reply-${Date.now()}.mp3`);
     this.playbackFile = file;
     file.create({ overwrite: true });
@@ -123,7 +124,9 @@ export class NativeAudio implements AudioDriver {
     try { if (file?.exists) file.delete(); } catch { /* The OS also clears cache files. */ }
   }
 
+  private playbackVersion = 0;
   private clearPlayback() {
+    this.playbackVersion++;
     clearTimeout(this.timer);
     this.listener?.remove();
     this.listener = undefined;

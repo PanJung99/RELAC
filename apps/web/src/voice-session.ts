@@ -1,4 +1,5 @@
 import { api, type Message } from "./api";
+import { HoldToTalk } from "@relac/client";
 
 export type VoicePhase =
   | "connecting"
@@ -16,6 +17,7 @@ interface Events {
   error(message: string): void;
   history(messages: Message[]): void;
   message(message: Message): void;
+  discard(id: number): void;
   patch(
     id: number,
     patch: Partial<Message> | ((message: Message) => Partial<Message>),
@@ -31,6 +33,7 @@ export class VoiceSession {
   private recorder?: MediaRecorder;
   private recordingTimer?: ReturnType<typeof setTimeout>;
   private inputBytes = 0;
+  private hold = new HoldToTalk();
   private player?: HTMLAudioElement;
   private audioURL?: string;
   private audioId?: number;
@@ -83,6 +86,7 @@ export class VoiceSession {
   }
 
   private setPhase(phase: VoicePhase) {
+    if (phase === "ready" || phase === "disconnected") this.hold.reset();
     this.phase = phase;
     if (!this.disposed) this.events.phase(phase);
   }
@@ -93,6 +97,15 @@ export class VoiceSession {
   }
 
   private async receive(event: Record<string, any>, characterId: number) {
+    if (event.type === "turn.interrupted") {
+      this.hold.interrupting = false;
+      if (event.messageId) {
+        if (event.discarded) this.events.discard(event.messageId);
+        else this.events.patch(event.messageId, { playbackStatus: "completed" });
+      }
+      return;
+    }
+    if (this.hold.interrupting && event.type !== "assistant.completed") return;
     switch (event.type) {
       case "connected":
         this.send({ type: "session.start", characterId });
@@ -111,6 +124,7 @@ export class VoiceSession {
         break;
       }
       case "audio.ready":
+        if (!this.hold.recording()) return this.cancelRecording();
         this.beginRecorder();
         break;
       case "transcript":
@@ -192,8 +206,27 @@ export class VoiceSession {
     }
   }
 
-  async startRecording() {
-    if (this.phase !== "ready" || this.disposed) return;
+  releaseHold(cancel = false) {
+    const action = this.hold.release(cancel);
+    if (this.phase !== "recording") return;
+    if (action === "cancel") this.cancelRecording();
+    if (action === "send") this.finishRecording();
+  }
+
+  private cancelRecording() {
+    this.stopMedia();
+    this.send({ type: "audio.cancel" });
+    this.setPhase("ready");
+  }
+
+  async startRecording(hold = false) {
+    if (this.disposed || (hold ? !this.hold.begin(this.phase) : this.phase !== "ready")) return;
+    if (this.hold.interrupting) {
+      this.clearPlayer();
+      this.audioId = undefined;
+      this.audioParts = [];
+      this.send({ type: "turn.interrupt" });
+    }
     this.setPhase("preparing");
     this.events.error("");
     try {
@@ -291,10 +324,11 @@ export class VoiceSession {
   }
 
   async play() {
+    const player = this.player;
     try {
-      await this.player?.play();
+      await player?.play();
     } catch (error) {
-      if (this.disposed) return;
+      if (this.disposed || player !== this.player) return;
       if (error instanceof DOMException && error.name === "NotAllowedError")
         this.setPhase("playblocked");
       else this.failPlayback("语音播放失败");

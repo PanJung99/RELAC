@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { and, desc, eq, lt, max, ne, or } from 'drizzle-orm';
 import { DatabaseService } from '../database/database.service';
-import { characters, conversations, messages } from '../database/schema';
+import { characters, conversations, messages, modelRequests } from '../database/schema';
 
 @Injectable()
 export class ConversationService implements OnModuleInit {
@@ -80,6 +80,13 @@ export class ConversationService implements OnModuleInit {
       ]).returning();
       await tx.update(conversations).set({ updatedAt: now }).where(eq(conversations.id, id));
       return { user, assistant };
+    });
+  }
+
+  async discardDraft(id: number) {
+    await this.database.db.transaction(async tx => {
+      await tx.update(modelRequests).set({ messageId: null }).where(eq(modelRequests.messageId, id));
+      await tx.delete(messages).where(and(eq(messages.id, id), eq(messages.generationStatus, 'generating')));
     });
   }
 

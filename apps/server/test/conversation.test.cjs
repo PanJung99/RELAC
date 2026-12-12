@@ -47,6 +47,7 @@ test('REST configuration and characters, reusable conversations, voice turns and
       const chunk = (delta, finish_reason = null) => ({ id: 'test', object: 'chat.completion.chunk',
         created: 1, model: 'test-model', choices: [{ index: 0, delta, finish_reason }] });
       if (llmMode !== 'empty') res.write(`data: ${JSON.stringify(chunk({ role: 'assistant', content: 'I am well!' }))}\n\n`);
+      if (llmMode === 'hold-llm') return;
       if (llmMode === 'broken') {
         await new Promise(resolve => setTimeout(resolve, 50));
         res.destroy();
@@ -62,6 +63,7 @@ test('REST configuration and characters, reusable conversations, voice turns and
           completion_tokens_details: { reasoning_tokens: 4 } } })}\n\n`);
       res.end('data: [DONE]\n\n');
     } else if (req.url === '/v1/audio/speech') {
+      if (llmMode === 'hold-tts') return;
       res.statusCode = failTts ? 502 : 200;
       res.setHeader('Content-Type', 'audio/mpeg');
       res.end(failTts ? 'failure' : Buffer.from('test-mp3'));
@@ -163,7 +165,15 @@ test('REST configuration and characters, reusable conversations, voice turns and
     assert.equal(audits[0].messageId, reply.messageId);
     assert.equal(audits[0].conversationId, conversation.id);
     assert.equal(audits[0].status, 'completed');
-    assert.equal(audits[0].request.system, 'You are Ada.');
+    const system = audits[0].request.system;
+    const { basePersona, constraints } = require('../src/config/prompts/conversation.json');
+    const [base, persona, rules] = system.split('\n\n');
+    assert.deepEqual(base.split('\n'), ['# 基础人设', ...basePersona.instructions]);
+    assert.equal(persona, '# 角色人设\nYou are Ada.');
+    assert.ok(rules.startsWith('# 约束\n'));
+    for (const group of [constraints.replyLength, constraints.outputFormat, constraints.conversationBehavior]) {
+      for (const rule of group) assert.equal(rules.split(rule).length, 2);
+    }
     assert.equal(audits[0].response, 'I am well!');
     assert.equal(audits[0].finishReason, 'stop');
     assert.equal(audits[0].inputQuantity, 20);
@@ -213,7 +223,7 @@ test('REST configuration and characters, reusable conversations, voice turns and
     assert.equal(ttsFailure.status, 'error');
     assert.equal(ttsFailure.error.cause.cause.statusCode, 502);
     const llmRequest = JSON.parse(requests.filter(req => req.path === '/v1/chat/completions').at(-1).body);
-    assert.equal(llmRequest.messages[0].content, 'You are Ada.');
+    assert.equal(llmRequest.messages[0].content, system);
     assert.ok(llmRequest.messages.some(message => message.content === 'I am well!'));
     assert.equal(requests.find(req => req.path === '/v1/chat/completions').headers.authorization, 'Bearer secret');
     assert.ok(requests.find(req => req.path === '/v1/audio/transcriptions').body.includes('recorded-audio'));
@@ -248,6 +258,36 @@ test('REST configuration and characters, reusable conversations, voice turns and
     assert.equal(JSON.stringify(errors).includes('secret'), false);
     assert.equal(JSON.stringify(audits).includes('secret'), false);
 
+    failTts = false;
+    const interrupt = connect();
+    await interrupt.wait('connected');
+    interrupt.send({ type: 'session.start', characterId: character.id });
+    await interrupt.wait('session.ready');
+    const priorErrors = errors.length;
+    for (const mode of ['hold-llm', 'hold-tts', 'playback']) {
+      llmMode = mode;
+      interrupt.send({ type: 'audio.start', mimeType: 'audio/webm' });
+      await interrupt.wait('audio.ready');
+      interrupt.ws.send(Buffer.from('interrupt-audio'));
+      interrupt.send({ type: 'audio.end' });
+      const draft = (await interrupt.wait('assistant.start')).message;
+      await interrupt.wait('assistant.delta');
+      if (mode !== 'hold-llm') await interrupt.wait('assistant.completed');
+      if (mode === 'playback') await interrupt.wait('audio.output.end');
+      interrupt.send({ type: 'turn.interrupt' });
+      interrupt.send({ type: 'audio.start', mimeType: 'audio/webm' });
+      const ack = await interrupt.wait('turn.interrupted');
+      assert.equal(ack.messageId, draft.id);
+      assert.equal(ack.discarded, mode === 'hold-llm');
+      await interrupt.wait('audio.ready');
+      interrupt.ws.send(Buffer.from('cancelled'));
+      interrupt.send({ type: 'audio.cancel' });
+      const rows = (await api(`/conversations/${conversation.id}/messages`)).body;
+      const saved = rows.find(row => row.id === draft.id);
+      if (mode === 'hold-llm') assert.equal(saved, undefined);
+      else assert.equal(saved.playbackStatus, 'completed');
+    }
+    assert.equal(errors.length, priorErrors);
     const countBeforeAsrFailure = (await db.select().from(modelRequests)).length;
     failAsr = true;
     second.send({ type: 'audio.start', mimeType: 'audio/webm' });

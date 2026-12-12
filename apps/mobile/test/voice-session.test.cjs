@@ -22,10 +22,38 @@ function harness() {
   const voice = new VoiceSession('http://192.168.1.2:3000', 1, audio, {
     phase: value => phases.push(value), error: value => errors.push(value),
     history: () => {}, message: value => messages.push(value), patch: () => {},
+    discard: id => messages.splice(messages.findIndex(row => row.id === id), 1),
   }, url => { assert.equal(url, 'ws://192.168.1.2:3000/api/chat'); return socket; });
   const controls = () => sent.filter(value => typeof value === 'string').map(value => JSON.parse(value));
   return { socket, voice, audio, sent, controls, phases, errors, messages };
 }
+
+test('hold cancels early release, interrupts generation and ignores stale audio', async t => {
+  const previous = global.fetch;
+  global.fetch = async () => new Response('[]');
+  t.after(() => { global.fetch = previous; });
+  const h = harness(); t.after(() => h.voice.dispose());
+  await ready(h);
+  const prepare = h.voice.startRecording(true);
+  h.voice.releaseHold();
+  await prepare;
+  h.socket.emit({ type: 'audio.ready' }); await flush();
+  assert.equal(h.audio.recorded, undefined);
+  assert.equal(h.controls().at(-1).type, 'audio.cancel');
+  h.socket.emit({ type: 'transcript', message: { id: 1 } });
+  h.socket.emit({ type: 'assistant.start', message: { id: 2 } });
+  await flush();
+  await h.voice.startRecording(true);
+  assert.deepEqual(h.controls().slice(-2).map(c => c.type), ['turn.interrupt', 'audio.start']);
+  h.socket.emit(new ArrayBuffer(5));
+  h.socket.emit({ type: 'turn.interrupted', messageId: 2, discarded: true });
+  h.socket.emit({ type: 'audio.ready' }); await flush();
+  assert.deepEqual(h.messages, [{ id: 1 }]);
+  assert.equal(h.phases.at(-1), 'recording');
+  h.voice.releaseHold();
+  assert.equal(h.controls().at(-1).type, 'audio.cancel');
+  assert.equal(h.phases.at(-1), 'ready');
+});
 
 async function ready(h) {
   h.socket.emit({ type: 'connected' });

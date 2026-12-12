@@ -19,6 +19,9 @@ importers:
       '@relac/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@relac/markdown':
+        specifier: workspace:*
+        version: link:../../packages/markdown
       expo:
         specifier: ~58.1.2
         version: 58.1.2(@babel/core@7.29.17)(@expo/dom-webview@58.0.2)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.17)(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
@@ -77,6 +80,9 @@ importers:
       '@nestjs/websockets':
         specifier: ^12.6.3
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2))(@nestjs/core@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
+      '@relac/markdown':
+        specifier: workspace:*
+        version: link:../../packages/markdown
       ai:
         specifier: ^7.1.4
         version: 7.1.4(zod@4.6.7)
@@ -132,6 +138,9 @@ importers:
       '@relac/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@relac/markdown':
+        specifier: workspace:*
+        version: link:../../packages/markdown
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -164,6 +173,12 @@ importers:
   packages/client: {}
 
   packages/contracts: {}
+
+  packages/markdown:
+    dependencies:
+      marked:
+        specifier: ^15.0.12
+        version: 15.0.12
 
 packages:
 
@@ -2986,6 +3001,11 @@ packages:
 
   magic-string@1.4.1:
     resolution: {integrity: sha512-8lyCu36ErXR0J9uaGKlKQoiLZKmtI63YGLE8G2o9jyRPdr4X47LusSOwgOJOzcVtp81fTAAjxR7BwKz682Jhow==}
+
+  marked@15.0.12:
+    resolution: {integrity: sha512-8dD6FusOQSrpv9Z1rdNMdlSgQOIP880DHqnohobOmYLElGEqAL/JvxvuxZO16r4HtjTlfPRDC1hbvxC9dPN2nA==}
+    engines: {node: '>= 18'}
+    hasBin: true
 
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
@@ -6726,6 +6746,8 @@ snapshots:
   magic-string@1.4.1:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  marked@15.0.12: {}
 
   math-intrinsics@1.1.0: {}
 

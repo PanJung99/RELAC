@@ -46,6 +46,8 @@ PUT 保存该类别的完整配置；省略 `apiKey` 会保留已有密钥，传
 6. 实际开始播放时发送 `{ "type": "playback.started", "messageId": 2 }`；播完发送 `playback.completed`，播放失败发送 `playback.failed`，均携带相同 `messageId`。
 7. 收到 `turn.completed` 后开始下一轮。播放完成不能以收齐音频代替。
 
+录音期间可发送 `audio.cancel` 丢弃已上传的音频并释放会话。生成回复、合成语音或播放期间，可停止本地播放并发送 `turn.interrupt`，随后发送下一轮 `audio.start`。服务端先返回 `turn.interrupted`，再处理下一轮。若回执携带 `messageId`，`discarded: true` 表示移除未生成完的回复，`false` 表示全文按播放完成处理。
+
 处理期间还会发送 `state` 事件，`state` 值为 `transcribing` 或 `synthesizing`。错误事件格式为 `{ "type": "error", "message": "..." }`。
 
 每个会话同一时间处理一轮语音，等待播放回报期间仍占用。每帧最大 1 MiB，每段录音总计最大 10 MiB，录音最多等待 90 秒，音频发送完成后最多等待播放回报 180 秒。发生超时或处理失败后，可重新发送 `audio.start`。连接断开会终止处理并释放会话；需要重新建立连接并发送 `session.start`。

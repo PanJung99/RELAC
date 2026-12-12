@@ -1,17 +1,30 @@
 import { randomUUID } from 'node:crypto';
+import { speechText } from '@relac/markdown';
 import { HttpException, Logger, OnModuleDestroy } from '@nestjs/common';
 import { OnGatewayConnection, WebSocketGateway } from '@nestjs/websockets';
 import { RawData, WebSocket } from 'ws';
 import { z } from 'zod';
+import { basePersona, characterTitle, constraints } from '../config/prompts/conversation.json';
 import { parseBody, SettingsService } from '../settings/settings.service';
 import { ConversationService } from './conversation.service';
 import { SpeechProviderService } from './speech-provider.service';
 import { serializeError } from './diagnostics';
 
+function buildSystemPrompt(characterPrompt: string) {
+  const rules = [...constraints.replyLength, ...constraints.outputFormat, ...constraints.conversationBehavior];
+  return [
+    `# ${basePersona.title}\n${basePersona.instructions.join('\n')}`,
+    `# ${characterTitle}\n${characterPrompt}`,
+    `# ${constraints.title}\n${rules.map(rule => `- ${rule}`).join('\n')}`,
+  ].join('\n\n');
+}
+
 const controlSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('session.start'), characterId: z.number().int().positive() }),
   z.object({ type: z.literal('audio.start'), mimeType: z.string().max(100) }),
   z.object({ type: z.literal('audio.end') }),
+  z.object({ type: z.literal('audio.cancel') }),
+  z.object({ type: z.literal('turn.interrupt') }),
   z.object({ type: z.literal('playback.started'), messageId: z.number().int().positive() }),
   z.object({ type: z.literal('playback.completed'), messageId: z.number().int().positive() }),
   z.object({ type: z.literal('playback.failed'), messageId: z.number().int().positive() }),
@@ -27,6 +40,7 @@ interface Session {
   size: number;
   mimeType: string;
   abort: AbortController;
+  interrupted?: { messageId: number; discarded: boolean };
   timer?: NodeJS.Timeout;
   queue: Promise<void>;
 }
@@ -43,6 +57,12 @@ export class ConversationGateway implements OnGatewayConnection, OnModuleDestroy
     const session: Session = { phase: 'idle', locked: false, chunks: [], size: 0, mimeType: '', abort: new AbortController(), queue: Promise.resolve() };
     this.clients.set(socket, session);
     socket.on('message', (raw, binary) => {
+      // runTurn occupies the queue. Signal cancellation now, then acknowledge it in order.
+      if (!binary && session.phase === 'processing') {
+        try {
+          if (JSON.parse(raw.toString())?.type === 'turn.interrupt') session.abort.abort();
+        } catch { /* receive reports malformed frames */ }
+      }
       if (session.phase === 'processing' && binary) {
         this.send(socket, { type: 'error', message: 'Conversation is busy' });
         return;
@@ -117,11 +137,27 @@ export class ConversationGateway implements OnGatewayConnection, OnModuleDestroy
       } catch (error) { if ((session.phase as Phase) !== 'closed') session.phase = 'idle'; throw error; }
       return;
     }
+    if (event.type === 'turn.interrupt') {
+      if (session.phase === 'playback' && session.assistantId) {
+        const messageId = session.assistantId;
+        await this.conversations.updateMessage(messageId, { playbackStatus: 'completed' });
+        session.interrupted = { messageId, discarded: false };
+        this.release(session);
+      }
+      this.send(socket, { type: 'turn.interrupted', ...session.interrupted });
+      session.interrupted = undefined;
+      return;
+    }
+    if (event.type === 'audio.cancel') {
+      if (session.phase === 'recording') this.release(session);
+      return;
+    }
     if (event.type === 'audio.start') {
       if (session.phase !== 'idle' || !session.conversationId) throw new HttpException('Start an idle session first', 409);
       if (!/^audio\/(webm|ogg|wav|x-wav|mp4|mpeg)(;.*)?$/.test(event.mimeType)) throw new HttpException('Unsupported audio type', 400);
       this.conversations.acquire(session.conversationId);
       session.locked = true;
+      session.abort = new AbortController();
       session.requestId = randomUUID();
       session.phase = 'recording';
       session.mimeType = event.mimeType;
@@ -177,7 +213,8 @@ export class ConversationGateway implements OnGatewayConnection, OnModuleDestroy
       this.send(socket, { type: 'assistant.start', message: assistant });
       const context = await this.conversations.context(conversation.id);
       stage = 'llm';
-      for await (const delta of this.speech.reply(llm, character.systemPrompt, context, session.abort.signal,
+      const system = buildSystemPrompt(character.systemPrompt);
+      for await (const delta of this.speech.reply(llm, system, context, session.abort.signal,
         { requestId: session.requestId!, conversationId: conversation.id, messageId: assistant.id })) {
         content += delta;
         this.send(socket, { type: 'assistant.delta', messageId: assistant.id, text: delta });
@@ -188,9 +225,12 @@ export class ConversationGateway implements OnGatewayConnection, OnModuleDestroy
       await this.conversations.updateMessage(assistant.id, { content, generationStatus: 'completed' });
       generated = true;
       this.send(socket, { type: 'assistant.completed', messageId: assistant.id, content });
+      session.abort.signal.throwIfAborted();
       this.send(socket, { type: 'state', state: 'synthesizing' });
       stage = 'tts';
-      const audio = await this.speech.synthesize(tts, content, session.abort.signal,
+      const spoken = speechText(content);
+      if (!spoken) throw new Error('Reply contains no speakable text');
+      const audio = await this.speech.synthesize(tts, spoken, session.abort.signal,
         { requestId: session.requestId!, conversationId: conversation.id, messageId: assistant.id });
       session.abort.signal.throwIfAborted();
       stage = 'audio_output';
@@ -212,6 +252,17 @@ export class ConversationGateway implements OnGatewayConnection, OnModuleDestroy
           }).catch(() => {});
       }, 180000);
     } catch (error) {
+      if (session.abort.signal.aborted && session.phase !== 'closed') {
+        try {
+          const messageId = session.assistantId;
+          if (messageId) {
+            if (generated) await this.conversations.updateMessage(messageId, { playbackStatus: 'completed' });
+            else await this.conversations.discardDraft(messageId);
+            session.interrupted = { messageId, discarded: !generated };
+          }
+        } finally { this.release(session); }
+        return;
+      }
       if (!session.abort.signal.aborted) this.logError(session, stage, error);
       try {
         if (session.assistantId) await this.conversations.updateMessage(session.assistantId, {
